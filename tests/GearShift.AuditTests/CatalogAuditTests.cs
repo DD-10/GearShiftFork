@@ -11,6 +11,8 @@ internal static class CatalogAuditTests
     {
         AssertProfilesAreAudienceLabeledAndLocalized();
         AssertAutopilotApplyRequiresACompletedRecommendation();
+        AssertGuidedSetupCoversThreeLevels();
+        AssertLanguageFilesHaveKeyParity();
         AssertEveryTextBoxHasAnAccessibleName();
         AssertThemeAccessibilityTargets();
 
@@ -170,6 +172,39 @@ internal static class CatalogAuditTests
             "Apply recommended is disabled until a recommendation exists and while work is running");
         Assert((string?)applyButton.Parent?.Attribute("Grid.Column") == "1",
             "Apply recommended remains in the Home card's second column");
+    }
+
+    private static void AssertGuidedSetupCoversThreeLevels()
+    {
+        XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var homeView = XDocument.Load(Path.Combine(FindRepositoryDirectory().FullName, "src", "GearShift", "Views", "HomeView.xaml"));
+        var levels = homeView.Descendants(presentation + "RadioButton")
+            .Where(radio => (string?)radio.Attribute("GroupName") == "SetupLevel")
+            .Select(radio => (string?)radio.Attribute("CommandParameter"))
+            .ToArray();
+        Assert(levels.SequenceEqual(new[] { "Basico", "Gaming", "Avanzado" }),
+            "Guided setup offers Daily, Gamer and Enthusiast levels");
+        homeView.Descendants(presentation + "Button")
+            .Single(button => (string?)button.Attribute("Click") == "ApplyQuickSetup_Click");
+    }
+
+    private static void AssertLanguageFilesHaveKeyParity()
+    {
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var directory = FindRepositoryDirectory();
+        string[] Keys(string file) => XDocument.Load(Path.Combine(directory.FullName, "src", "GearShift", "Themes", file))
+            .Descendants()
+            .Select(element => (string?)element.Attribute(xaml + "Key"))
+            .Where(key => key is not null && key.StartsWith("Str_", StringComparison.Ordinal))
+            .Select(key => key!)
+            .ToArray();
+
+        var spanish = Keys("Strings.es.xaml");
+        var english = Keys("Strings.en.xaml");
+        var missingInEn = spanish.Except(english).ToArray();
+        var missingInEs = english.Except(spanish).ToArray();
+        Assert(missingInEn.Length == 0 && missingInEs.Length == 0,
+            $"Spanish and English string files define the same keys (missing EN: {string.Join(", ", missingInEn)}; missing ES: {string.Join(", ", missingInEs)})");
     }
 
     private static void AssertProfilesAreAudienceLabeledAndLocalized()

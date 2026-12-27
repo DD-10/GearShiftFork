@@ -176,7 +176,16 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="{DynamicResource Str_ControlCenter_010}" Binding="{Binding Priority, Converter={StaticResource LocalizeText}}" SortMemberPath="Priority" Width="108" MinWidth="108"/>
+                        <DataGridTemplateColumn Header="{DynamicResource Str_ControlCenter_010}" SortMemberPath="Priority" Width="128" MinWidth="128">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <!-- Etiqueta completa en el tooltip: la columna no siempre alcanza para el texto largo. -->
+                                    <TextBlock Text="{Binding Priority, Converter={StaticResource LocalizeText}}" FontSize="12"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding Priority, Converter={StaticResource LocalizeText}}"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
                         <DataGridTemplateColumn Header="{DynamicResource Str_ControlCenter_055}" SortMemberPath="HasRule" Width="88" MinWidth="88">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>

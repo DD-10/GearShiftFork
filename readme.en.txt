@@ -1,4 +1,4 @@
-﻿GearShift 2.7.3 - Optimizer, cleanup and GPU control for Windows 10/11
+﻿GearShift 2.7.4 - Optimizer, cleanup and GPU control for Windows 10/11
 ======================================================================
 
 WHAT IT DOES
@@ -6,6 +6,10 @@ WHAT IT DOES
 Brings together performance and low-latency tweaks, cleanup, memory freeing,
 process and startup control, and NVIDIA GPU tuning. Most tweaks save the
 previous state so they can be reverted.
+
+The guided setup on Home offers three levels (Daily, Gamer and Enthusiast)
+that combine safe tweaks and Debloat cleanup in a single step, with automatic
+backups and an option to start the engine when it finishes.
 
 INSTALLATION
 ------------

@@ -7,7 +7,7 @@
 #define MyAppURL "https://github.com/WillArmx/GearShift"
 #define MyAppExeName "GearShift.exe"
 #ifndef MyAppVersion
-#define MyAppVersion "2.7.3"
+#define MyAppVersion "2.7.4"
 #endif
 
 [Setup]
@@ -43,20 +43,22 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"; InfoBeforeFile:
 Name: "english"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "..\..\..\readme.en.txt"
 
 [CustomMessages]
-spanish.UninstallPageTitle=Opciones de desinstalación
-spanish.UninstallPageSubtitle=Selecciona qué deseas conservar al desinstalar GearShift:
-spanish.UninstallFullRemove=Eliminar todo y restaurar ajustes (Full Remove)
-spanish.UninstallFullRemoveDesc=Restaura los ajustes que tienen respaldo y elimina configuración y datos. Las aplicaciones ya desinstaladas no se pueden reinstalar automáticamente.
-spanish.UninstallKeep=Conservar ajustes y configuración (Keep tweaks)
-spanish.UninstallKeepDesc=Conserva el estado actual y los respaldos, pero detiene el motor y retira su arranque: GearShift ya no mantendrá las curvas en segundo plano.
+spanish.UninstallPageTitle=Desinstalar GearShift
+spanish.UninstallPageSubtitle=Elige qué hacer con los ajustes antes de continuar.
+spanish.UninstallFullRemove=Eliminar todo y restaurar ajustes
+spanish.UninstallFullRemoveDesc=Restaura los ajustes con respaldo y borra configuración y datos. Las apps ya desinstaladas no se reinstalan solas.
+spanish.UninstallKeep=Conservar ajustes (recomendado)
+spanish.UninstallKeepDesc=Conserva el estado y los respaldos, pero detiene el motor y quita su arranque automático.
+spanish.UninstallCancel=Cancelar
 spanish.UninstallPrepareError=GearShift no pudo preparar la desinstalación (código %1). No se borrarán los respaldos. Reintenta o cancela para conservar la instalación.
 spanish.RemoveDirectoryError=No se pudo eliminar completamente:
-english.UninstallPageTitle=Uninstall options
-english.UninstallPageSubtitle=Choose what to keep when uninstalling GearShift:
-english.UninstallFullRemove=Remove everything and restore tweaks (Full Remove)
-english.UninstallFullRemoveDesc=Restores tweaks that have a backup and removes configuration and data. Apps already uninstalled cannot be reinstalled automatically.
-english.UninstallKeep=Keep tweaks and settings (Keep tweaks)
-english.UninstallKeepDesc=Keeps the current state and backups, but stops the engine and removes its startup: GearShift will no longer keep curves running in the background.
+english.UninstallPageTitle=Uninstall GearShift
+english.UninstallPageSubtitle=Choose what to do with your settings before continuing.
+english.UninstallFullRemove=Remove everything and restore tweaks
+english.UninstallFullRemoveDesc=Restores backed-up tweaks and deletes settings and data. Apps already uninstalled cannot be restored automatically.
+english.UninstallKeep=Keep settings (recommended)
+english.UninstallKeepDesc=Keeps the current state and backups, but stops the engine and removes its startup.
+english.UninstallCancel=Cancel
 english.UninstallPrepareError=GearShift could not prepare the uninstall (code %1). Backups will not be deleted. Retry or cancel to keep the installation.
 english.RemoveDirectoryError=Could not completely remove:
 
@@ -85,60 +87,46 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}
 
 [Code]
 var
-  UninstallChoicePage: TWizardPage;
-  RadioFullRemove: TNewRadioButton;
-  RadioKeepTweaks: TNewRadioButton;
+  FullRemove: Boolean;
 
 function ShouldFullRemove: Boolean;
 begin
-  Result := Assigned(RadioFullRemove) and RadioFullRemove.Checked;
-end;
-
-procedure CreateUninstallChoicePage;
-var
-  Description: TNewStaticText;
-begin
-  UninstallChoicePage := CreateCustomPage(wpWelcome, ExpandConstant('{cm:UninstallPageTitle}'),
-    ExpandConstant('{cm:UninstallPageSubtitle}'));
-
-  RadioFullRemove := TNewRadioButton.Create(UninstallChoicePage);
-  RadioFullRemove.Parent := UninstallChoicePage.Surface;
-  RadioFullRemove.Left := ScaleX(24);
-  RadioFullRemove.Top := ScaleY(36);
-  RadioFullRemove.Width := ScaleX(430);
-  RadioFullRemove.Caption := ExpandConstant('{cm:UninstallFullRemove}');
-  RadioFullRemove.Checked := False;
-
-  Description := TNewStaticText.Create(UninstallChoicePage);
-  Description.Parent := UninstallChoicePage.Surface;
-  Description.Left := ScaleX(44);
-  Description.Top := ScaleY(58);
-  Description.Width := ScaleX(390);
-  Description.Height := ScaleY(44);
-  Description.WordWrap := True;
-  Description.Caption := ExpandConstant('{cm:UninstallFullRemoveDesc}');
-
-  RadioKeepTweaks := TNewRadioButton.Create(UninstallChoicePage);
-  RadioKeepTweaks.Parent := UninstallChoicePage.Surface;
-  RadioKeepTweaks.Left := ScaleX(24);
-  RadioKeepTweaks.Top := ScaleY(116);
-  RadioKeepTweaks.Width := ScaleX(430);
-  RadioKeepTweaks.Caption := ExpandConstant('{cm:UninstallKeep}');
-  RadioKeepTweaks.Checked := True;
-
-  Description := TNewStaticText.Create(UninstallChoicePage);
-  Description.Parent := UninstallChoicePage.Surface;
-  Description.Left := ScaleX(44);
-  Description.Top := ScaleY(138);
-  Description.Width := ScaleX(390);
-  Description.Height := ScaleY(48);
-  Description.WordWrap := True;
-  Description.Caption := ExpandConstant('{cm:UninstallKeepDesc}');
+  Result := FullRemove;
 end;
 
 function InitializeUninstall: Boolean;
+var
+  KeepLabel, FullLabel, CancelLabel: string;
+  ButtonLabels: TArrayOfString;
+  Choice: Integer;
 begin
-  CreateUninstallChoicePage;
+  // Sin interfaz (silencioso) se conserva todo para no destruir datos sin avisar.
+  FullRemove := False;
+  if UninstallSilent then
+  begin
+    Result := True;
+    exit;
+  end;
+
+  KeepLabel := ExpandConstant('{cm:UninstallKeep}') + #13#10 +
+    ExpandConstant('{cm:UninstallKeepDesc}');
+  FullLabel := ExpandConstant('{cm:UninstallFullRemove}') + #13#10 +
+    ExpandConstant('{cm:UninstallFullRemoveDesc}');
+  CancelLabel := ExpandConstant('{cm:UninstallCancel}');
+  ButtonLabels := [KeepLabel, FullLabel, CancelLabel];
+
+  Choice := TaskDialogMsgBox(
+    ExpandConstant('{cm:UninstallPageTitle}'),
+    ExpandConstant('{cm:UninstallPageSubtitle}'),
+    mbConfirmation, MB_YESNOCANCEL, ButtonLabels, 0);
+
+  // La primera opción (Yes) es la segura por defecto: conservar ajustes.
+  if Choice = IDCANCEL then
+  begin
+    Result := False;
+    exit;
+  end;
+  FullRemove := Choice = IDNO;
   Result := True;
 end;
 

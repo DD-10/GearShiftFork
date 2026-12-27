@@ -1,4 +1,4 @@
-﻿# GearShift 2.7.3
+﻿# GearShift 2.7.4
 
 **Deep, customizable and complete windows optimization.**
 
@@ -13,6 +13,7 @@ GearShift is built for anyone who wants their Windows PC to run smoother — gam
 Most Windows optimizers are black boxes: they apply changes, leave clutter behind, and are hard to undo. GearShift takes a different approach:
 
 - **Reversible by design** — Every tweak saves the previous state before changing anything. You can roll back any change individually, or restore everything at uninstall.
+- **Guided setup** — Three adjustment levels (Daily, Gamer, Enthusiast) apply safe tweaks and Debloat cleanup in a single step, with an optional background engine at the end.
 - **Two clean editions** — Use the **portable** ZIP (no installation, no resident engine, everything stays in one folder) or the **installer** (Program Files, background engine, optional startup with Windows).
 - **NVIDIA GPU tuning** — Real NVAPI telemetry, fan curves with hysteresis, and V/F curve editing with safety guards (manual fan control is locked on laptops).
 - **Smart cleanup** — RAM optimization that protects active games, never touches the compositor, audio, shell, or your active window.

@@ -1,4 +1,4 @@
-﻿GearShift 2.7.3 - Optimizador, limpieza y control de GPU para Windows 10/11
+﻿GearShift 2.7.4 - Optimizador, limpieza y control de GPU para Windows 10/11
 ========================================================================
 
 QUE HACE
@@ -6,6 +6,10 @@ QUE HACE
 Reune ajustes de rendimiento y baja latencia, limpieza, liberacion de memoria,
 control de procesos y arranque, y afinado de GPU NVIDIA. La mayoria de los
 ajustes guarda el estado anterior para poder revertirlos.
+
+La configuracion guiada de Inicio ofrece tres niveles (Diario, Gamer y
+Entusiasta) que combinan tweaks y limpieza Debloat seguros en un solo paso,
+con respaldo automatico y opcion de iniciar el motor al terminar.
 
 INSTALACION
 -----------

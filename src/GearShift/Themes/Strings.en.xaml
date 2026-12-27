@@ -421,6 +421,11 @@
     <sys:String x:Key="Str_Home_059">Import Before CSV…</sys:String>
     <sys:String x:Key="Str_Home_060">Import After CSV…</sys:String>
     <sys:String x:Key="Str_Home_061">Get PresentMon</sys:String>
+    <sys:String x:Key="Str_Home_062">Guided setup</sys:String>
+    <sys:String x:Key="Str_Home_063">Pick your level and GearShift selects and applies safe tweaks in one step. Everything stays backed up and reversible.</sys:String>
+    <sys:String x:Key="Str_Home_064">Include Debloat cleanup for the level (recommended)</sys:String>
+    <sys:String x:Key="Str_Home_065">Start the background engine when done (keeps curves and rules)</sys:String>
+    <sys:String x:Key="Str_Home_066">Set up my PC</sys:String>
 
     <!-- LatencyNetworkView.xaml -->
     <sys:String x:Key="Str_LatencyNetwork_001">System latency (DPC / ISR)</sys:String>

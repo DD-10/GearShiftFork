@@ -1693,3 +1693,10 @@ Guarda de memoria: {0} apps de fondo suspendidas durante el juego{1}.	Memory gua
 Se reanudaron {0} apps de fondo.	Resumed {0} background apps.
 No hay apps suspendidas que reanudar.	No suspended apps to resume.
 [JUEGO] Guarda de memoria: {0} apps reanudadas.	[GAME] Memory guard: {0} apps resumed.
+Configuración guiada	Guided setup
+Tu equipo ya tiene aplicados todos los ajustes de este nivel.	Your PC already has every tweak for this level applied.
+Se aplicarán {0} ajustes del nivel «{1}» y {2} operaciones de limpieza Debloat.\n\nCada cambio reversible guarda un respaldo automático; puedes deshacer todo desde Inicio.	{0} tweaks from level «{1}» and {2} Debloat cleanup operations will be applied.\n\nEvery reversible change saves a backup automatically; you can undo everything from Home.
+Se aplicarán {0} ajustes del nivel «{1}».\n\nCada cambio reversible guarda un respaldo automático; puedes deshacer todo desde Inicio.	{0} tweaks from level «{1}» will be applied.\n\nEvery reversible change saves a backup automatically; you can undo everything from Home.
+El motor de GearShift se iniciará en segundo plano al terminar.	The GearShift engine will start in the background when it finishes.
+Configuración guiada aplicada: {0} ajustes y {1} limpiezas.	Guided setup applied: {0} tweaks and {1} cleanups.
+Configuración completada: {0} cambios aplicados y {1} no pudieron aplicarse. Revisa el registro para más detalles.	Setup completed: {0} changes applied and {1} could not be applied. Check the log for details.

@@ -421,6 +421,11 @@
     <sys:String x:Key="Str_Home_059">Importar CSV Antes…</sys:String>
     <sys:String x:Key="Str_Home_060">Importar CSV Después…</sys:String>
     <sys:String x:Key="Str_Home_061">Descargar PresentMon</sys:String>
+    <sys:String x:Key="Str_Home_062">Configuración guiada</sys:String>
+    <sys:String x:Key="Str_Home_063">Elige tu nivel y GearShift selecciona y aplica ajustes seguros en un solo paso. Todo queda respaldado y reversible.</sys:String>
+    <sys:String x:Key="Str_Home_064">Incluir limpieza Debloat según el nivel (recomendado)</sys:String>
+    <sys:String x:Key="Str_Home_065">Iniciar el motor en segundo plano al terminar (mantiene curvas y reglas)</sys:String>
+    <sys:String x:Key="Str_Home_066">Configurar equipo</sys:String>
 
     <!-- LatencyNetworkView.xaml -->
     <sys:String x:Key="Str_LatencyNetwork_001">Latencia del sistema (DPC / ISR)</sys:String>

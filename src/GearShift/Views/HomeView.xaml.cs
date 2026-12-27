@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Navigation;
 using Microsoft.Win32;
 using GearShift.Models;
+using GearShift.Tweaks;
 using GearShift.ViewModels;
 using L = GearShift.Services.LocalizationService;
 
@@ -146,6 +147,67 @@ public partial class HomeView : UserControl, IPageActions
         {
             ThemedMessageBox.Show(
                 L.Tr("Se aplicaron {0} ajustes correctamente y {1} no pudieron aplicarse. Revisa el registro para más detalles.", ok, fail),
+                L.Tr("Optimización completada con avisos"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    // ---------- Configuración guiada ----------
+
+    private ProfileKind _setupLevel = ProfileKind.Basico;
+
+    private void SetupLevel_Changed(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { IsChecked: true } radio
+            && radio.CommandParameter is string name
+            && Enum.TryParse<ProfileKind>(name, ignoreCase: true, out var kind))
+            _setupLevel = kind;
+    }
+
+    private async void ApplyQuickSetup_Click(object sender, RoutedEventArgs e)
+    {
+        if (Vm is not { IsBusy: false } vm) return;
+
+        var (tweaks, debloat) = vm.PreviewQuickSetup(_setupLevel);
+        if (tweaks == 0 && debloat == 0)
+        {
+            vm.ClearSelection();
+            vm.ClearDebloatSelection();
+            ThemedMessageBox.Show(
+                L.Tr("Tu equipo ya tiene aplicados todos los ajustes de este nivel."),
+                L.Tr("Configuración guiada"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        var levelName = L.Tr(ProfileCatalog.Get(_setupLevel).Name);
+        var body = debloat > 0
+            ? L.Tr("Se aplicarán {0} ajustes del nivel «{1}» y {2} operaciones de limpieza Debloat.\n\nCada cambio reversible guarda un respaldo automático; puedes deshacer todo desde Inicio.", tweaks, levelName, debloat)
+            : L.Tr("Se aplicarán {0} ajustes del nivel «{1}».\n\nCada cambio reversible guarda un respaldo automático; puedes deshacer todo desde Inicio.", tweaks, levelName);
+        if (vm.StartEngineAfterSetup)
+            body += "\n\n" + L.Tr("El motor de GearShift se iniciará en segundo plano al terminar.");
+
+        var answer = ThemedMessageBox.Show(
+            body,
+            L.Tr("Configuración guiada"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question,
+            MessageBoxResult.Yes);
+        if (answer != MessageBoxResult.Yes)
+        {
+            // PreviewQuickSetup ya marcó la selección; al cancelar no debe quedar nada marcado.
+            vm.ClearSelection();
+            vm.ClearDebloatSelection();
+            return;
+        }
+
+        var (ok, fail) = await vm.ApplyQuickSetupAsync(_setupLevel);
+        if (fail > 0)
+        {
+            ThemedMessageBox.Show(
+                L.Tr("Configuración completada: {0} cambios aplicados y {1} no pudieron aplicarse. Revisa el registro para más detalles.", ok, fail),
                 L.Tr("Optimización completada con avisos"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
