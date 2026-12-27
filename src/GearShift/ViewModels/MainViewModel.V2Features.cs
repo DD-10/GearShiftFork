@@ -80,11 +80,29 @@ public sealed partial class MainViewModel
     public DpcSample CurrentDpc
     {
         get => _currentDpc;
-        private set { _currentDpc = value; OnPropertyChanged(); OnPropertyChanged(nameof(DpcSummaryText)); }
+        private set
+        {
+            _currentDpc = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(DpcSummaryText));
+            OnPropertyChanged(nameof(DpcTimeText));
+            OnPropertyChanged(nameof(InterruptTimeText));
+            OnPropertyChanged(nameof(DpcsPerSecText));
+        }
     }
-    public string DpcSummaryText =>
-        L.Tr("DPC: {0:F2}% · ISR: {1:F2}% · {2:N0} DPC/s — {3}",
-            CurrentDpc.DpcTimePercent, CurrentDpc.InterruptTimePercent, CurrentDpc.DpcsPerSec, L.Tr(CurrentDpc.HealthLabel));
+    public string DpcTimeText => CurrentDpc.IsAvailable
+        ? L.Tr("{0:F2}%", CurrentDpc.DpcTimePercent)
+        : L.Tr("N/D");
+    public string InterruptTimeText => CurrentDpc.IsAvailable
+        ? L.Tr("{0:F2}%", CurrentDpc.InterruptTimePercent)
+        : L.Tr("N/D");
+    public string DpcsPerSecText => CurrentDpc.IsAvailable
+        ? L.Tr("{0:N0}", CurrentDpc.DpcsPerSec)
+        : L.Tr("N/D");
+    public string DpcSummaryText => CurrentDpc.IsAvailable
+        ? L.Tr("DPC: {0:F2}% · ISR: {1:F2}% · {2:N0} DPC/s — {3}",
+            CurrentDpc.DpcTimePercent, CurrentDpc.InterruptTimePercent, CurrentDpc.DpcsPerSec, L.Tr(CurrentDpc.HealthLabel))
+        : CurrentDpc.TopDriverHint;
 
     private NvDrsSettingsSnapshot _nvDrsSettings = new() { Available = false, StatusMessage = "Pulsa «Leer perfil DRS» para consultar nvapi64.dll." };
     public NvDrsSettingsSnapshot NvDrsSettings
@@ -108,13 +126,13 @@ public sealed partial class MainViewModel
         {
             _autopilotReport = value;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(AutopilotScoreText));
             OnPropertyChanged(nameof(HasAutopilotReport));
             OnPropertyChanged(nameof(AutopilotRecommendationText));
+            OnPropertyChanged(nameof(CanApplyAutopilotRecommendation));
         }
     }
-    public string AutopilotScoreText => AutopilotReport is null ? "--" : $"{AutopilotReport.Score}/100";
     public bool HasAutopilotReport => AutopilotReport is not null;
+    public bool CanApplyAutopilotRecommendation => HasAutopilotReport && !IsBusy;
     public string AutopilotRecommendationText => AutopilotReport is null
         ? L.Tr("Analiza tu equipo para obtener una recomendación adaptada a tu hardware.")
         : L.Tr("Perfil recomendado: {0} · {1}", L.Tr(AutopilotReport.RecommendedProfileName), L.Tr(AutopilotReport.RecommendedReason));
@@ -151,25 +169,36 @@ public sealed partial class MainViewModel
     {
         get
         {
-            if (BenchmarkBefore is null && BenchmarkAfter is null)
-                return L.Tr("Captura «Antes» y luego «Después» (8 s cada uno) con el sistema estable para medir cambios reales en DPC, Standby, RAM libre y precisión del temporizador.");
-            if (BenchmarkBefore is not null && BenchmarkAfter is null)
-                return L.Tr("Antes: DPC {0:F2}% (P99 {1:F2}%) · Timer {2:F2} ms (P99 {3:F2} ms) · Standby {4:N0} MB.",
-                    BenchmarkBefore.AvgDpcPercent, BenchmarkBefore.P99DpcPercent, BenchmarkBefore.TimerWakeAvgMs,
-                    BenchmarkBefore.TimerWakeP99Ms, BenchmarkBefore.AvgStandbyMb);
-            if (BenchmarkBefore is null && BenchmarkAfter is not null)
-                return L.Tr("Después: DPC {0:F2}% (P99 {1:F2}%) · Timer {2:F2} ms (P99 {3:F2} ms) · Standby {4:N0} MB.",
-                    BenchmarkAfter.AvgDpcPercent, BenchmarkAfter.P99DpcPercent, BenchmarkAfter.TimerWakeAvgMs,
-                    BenchmarkAfter.TimerWakeP99Ms, BenchmarkAfter.AvgStandbyMb);
+            var before = BenchmarkBefore;
+            var after = BenchmarkAfter;
+            if (before is null)
+            {
+                if (after is null)
+                    return L.Tr("Captura «Antes» y luego «Después» (8 s cada uno) con el sistema estable para medir cambios reales en DPC, Standby, RAM libre y precisión del temporizador.");
+                return L.Tr("Después: {0} · Timer {1:F2} ms (P99 {2:F2} ms) · Standby {3:N0} MB.",
+                    FormatBenchmarkDpc(after), after.TimerWakeAvgMs,
+                    after.TimerWakeP99Ms, after.AvgStandbyMb);
+            }
+            if (after is null)
+                return L.Tr("Antes: {0} · Timer {1:F2} ms (P99 {2:F2} ms) · Standby {3:N0} MB.",
+                    FormatBenchmarkDpc(before), before.TimerWakeAvgMs,
+                    before.TimerWakeP99Ms, before.AvgStandbyMb);
 
-            var dpcDelta = BenchmarkAfter!.AvgDpcPercent - BenchmarkBefore!.AvgDpcPercent;
-            var timerDelta = BenchmarkAfter.TimerWakeAvgMs - BenchmarkBefore.TimerWakeAvgMs;
-            var timerP99Delta = BenchmarkAfter.TimerWakeP99Ms - BenchmarkBefore.TimerWakeP99Ms;
-            var sbDelta = BenchmarkAfter.AvgStandbyMb - BenchmarkBefore.AvgStandbyMb;
-            return L.Tr("Delta real (Después vs Antes): DPC {0:+0.00;-0.00;0.00}% · Timer prom. {1:+0.00;-0.00;0.00} ms (P99 {2:+0.00;-0.00;0.00} ms) · Standby {3:+#,0;-#,0;0} MB",
-                dpcDelta, timerDelta, timerP99Delta, sbDelta);
+            var dpcDeltaText = after.HasDpcData && before.HasDpcData
+                ? L.Tr("DPC {0:+0.00;-0.00;0.00}%",
+                    after.AvgDpcPercent - before.AvgDpcPercent)
+                : L.Tr("DPC N/D (dato no disponible en una o ambas muestras)");
+            var timerDelta = after.TimerWakeAvgMs - before.TimerWakeAvgMs;
+            var timerP99Delta = after.TimerWakeP99Ms - before.TimerWakeP99Ms;
+            var sbDelta = after.AvgStandbyMb - before.AvgStandbyMb;
+            return L.Tr("Delta real (Después vs Antes): {0} · Timer prom. {1:+0.00;-0.00;0.00} ms (P99 {2:+0.00;-0.00;0.00} ms) · Standby {3:+#,0;-#,0;0} MB",
+                dpcDeltaText, timerDelta, timerP99Delta, sbDelta);
         }
     }
+
+    private static string FormatBenchmarkDpc(BenchmarkSession session) => session.HasDpcData
+        ? L.Tr("DPC {0:F2}% (P99 {1:F2}%)", session.AvgDpcPercent, session.P99DpcPercent)
+        : L.Tr("DPC N/D");
 
     private PresentMonCaptureMetrics? _presentMonBefore;
     public PresentMonCaptureMetrics? PresentMonBefore
@@ -805,7 +834,7 @@ public sealed partial class MainViewModel
             TelemetryAndBenchmarkService.RunAutopilotDiagnostic(System, CpuTopology, memList, dpc, isLaptop, appliedCount));
         StandbySnapshot = memList;
         CurrentDpc = dpc;
-        StatusText = L.Tr("Diagnóstico completado: puntuación {0}.", AutopilotScoreText);
+        StatusText = L.Tr("Diagnóstico Autopilot listo. Revisa el perfil recomendado y los hallazgos antes de aplicar.");
     }
 
     public (int PendingCount, string ProfileName) PreviewAutopilotProfile()

@@ -619,7 +619,7 @@
     <sys:String x:Key="Str_Tweaks_009">Requires restart</sys:String>
     <sys:String x:Key="Str_Tweaks_010">No tweaks match</sys:String>
     <sys:String x:Key="Str_Tweaks_011">Try another category, another risk level, or clear the search.</sys:String>
-    <sys:String x:Key="Str_Tweaks_012">Basic</sys:String>
+    <sys:String x:Key="Str_Tweaks_012">Daily</sys:String>
     <sys:String x:Key="Str_Tweaks_013">Laptop</sys:String>
     <sys:String x:Key="Str_Tweaks_014">Gaming</sys:String>
     <sys:String x:Key="Str_Tweaks_015">Refresh</sys:String>
@@ -631,10 +631,10 @@
     <sys:String x:Key="Str_Tweaks_021">Recommended</sys:String>
     <sys:String x:Key="Str_Tweaks_022">Clear</sys:String>
     <sys:String x:Key="Str_Tweaks_023">Apply selected</sys:String>
-    <sys:String x:Key="Str_Tweaks_024">Recommended safe tweaks.</sys:String>
+    <sys:String x:Key="Str_Tweaks_024">Recommended safe tweaks for everyday use.</sys:String>
     <sys:String x:Key="Str_Tweaks_025">Optimized for battery-powered devices.</sys:String>
-    <sys:String x:Key="Str_Tweaks_026">Prioritizes games and latency.</sys:String>
-    <sys:String x:Key="Str_Tweaks_027">Includes advanced tweaks.</sys:String>
+    <sys:String x:Key="Str_Tweaks_026">For gamers: prioritizes gaming and latency.</sys:String>
+    <sys:String x:Key="Str_Tweaks_027">For enthusiasts: includes advanced tweaks; review before applying.</sys:String>
     <sys:String x:Key="Str_Tweaks_028">Closes and reopens Explorer to apply appearance changes</sys:String>
     <sys:String x:Key="Str_Tweaks_029">Search by name, description, or notes (Ctrl+F)</sys:String>
     <sys:String x:Key="Str_Tweaks_030">Filter by category</sys:String>
@@ -650,6 +650,7 @@
     <sys:String x:Key="Str_Tweaks_040">Not applied</sys:String>
     <sys:String x:Key="Str_Tweaks_041">Applied</sys:String>
     <sys:String x:Key="Str_Tweaks_042">A preset only selects changes. Review the list, then apply what you want.</sys:String>
+    <sys:String x:Key="Str_Tweaks_043">Enthusiast</sys:String>
     <sys:String x:Key="Str_Filter_State_Tooltip">Show all, applied, or not applied items</sys:String>
     <sys:String x:Key="Str_Filter_State_All">All states</sys:String>
     <sys:String x:Key="Str_Filter_State_Applied">Applied</sys:String>
@@ -729,4 +730,7 @@
     <sys:String x:Key="Str_Gpu_156">RAIL VOLTAGE</sys:String>
     <sys:String x:Key="Str_Gpu_157">Voltage rail offset (mV). Independent of the V/F curve; to undervolt the curve use "Limit curve voltage".</sys:String>
     <sys:String x:Key="Str_Gpu_158">VRAM overclock is independent of the V/F curve and core clocks. Applies only the memory offset.</sys:String>
+    <sys:String x:Key="Str_Gpu_159">Fan curve editor</sys:String>
+    <sys:String x:Key="Str_Gpu_160">Voltage/frequency curve editor</sys:String>
+    <sys:String x:Key="Str_Gpu_161">GPU temperature and fan history</sys:String>
 </ResourceDictionary>

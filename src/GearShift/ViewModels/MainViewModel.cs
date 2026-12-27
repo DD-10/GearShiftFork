@@ -212,7 +212,16 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
     public string StatusText { get => L.Tr(_statusText); set { _statusText = value; OnPropertyChanged(); } }
-    public bool IsBusy { get => _isBusy; set { _isBusy = value; OnPropertyChanged(); } }
+    public bool IsBusy
+    {
+        get => _isBusy;
+        set
+        {
+            _isBusy = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CanApplyAutopilotRecommendation));
+        }
+    }
     public int BusyProgress
     {
         get => _busyProgress;

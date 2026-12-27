@@ -18,7 +18,9 @@ public sealed class GpuSnapshot
     public int FanPercent { get; init; }
     public int FanRpm { get; init; }
     public int GpuLoadPercent { get; init; }
+    public bool HasGpuLoadData { get; init; }
     public int VramUsedMb { get; init; }
+    public bool HasVramData { get; init; }
     public int VramTotalMb { get; init; }
 
     /// <summary>Nivel mínimo que el controlador admite para el ventilador (0 = parada en reposo).</summary>

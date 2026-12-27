@@ -33,9 +33,12 @@ public sealed class ThemePalette
     public required Color AccentBorder { get; init; }
     public required Color AccentText { get; init; }
     public required Color OnAccent { get; init; }
+    public required Color FanAutoBlueText { get; init; }
     public required Color Success { get; init; }
     public required Color Warn { get; init; }
     public required Color Danger { get; init; }
+    public required Color DangerHover { get; init; }
+    public required Color OnDanger { get; init; }
     public required Color DangerSoft { get; init; }
     public required Color DangerBorder { get; init; }
     public required Color Hairline { get; init; }
@@ -217,17 +220,20 @@ public static class ThemeService
         AccentBorder = WithAlpha(accent, 0x66),
         AccentText = Blend(accent, Colors.White, 0.28),
         OnAccent = Luminance(accent) > 0.25 ? Rgb(0x17110B) : Colors.White,
+        FanAutoBlueText = Blend(Rgb(0x2F80ED), Colors.White, 0.35),
         Success = Rgb(0x62D9AA),
         Warn = Rgb(0xF3C969),
         Danger = Rgb(0xFF7885),
+        DangerHover = Blend(Rgb(0xFF7885), Colors.White, 0.12),
+        OnDanger = Rgb(0x17110B),
         DangerSoft = WithAlpha(Rgb(0xFF7885), 0x1F),
         DangerBorder = WithAlpha(Rgb(0xFF7885), 0x59),
         Hairline = WithAlpha(Colors.White, 0x14),
-        ControlBorder = WithAlpha(Colors.White, 0x24),
-        HoverBorder = WithAlpha(Colors.White, 0x3D),
+        ControlBorder = Rgb(0x6B7884),
+        HoverBorder = Rgb(0x84919D),
         Thumb = WithAlpha(Colors.White, 0x40),
         RowAlt = WithAlpha(Colors.White, 0x06),
-        ChartGrid = WithAlpha(Colors.White, 0x1C)
+        ChartGrid = Rgb(0x6B7884)
     };
 
     private static ThemePalette BuildLight(Color accent) => new()
@@ -246,19 +252,22 @@ public static class ThemeService
         AccentHover = Blend(accent, Colors.Black, 0.16),
         AccentSoft = WithAlpha(accent, 0x1F),
         AccentBorder = WithAlpha(accent, 0x59),
-        AccentText = EnsureContrast(accent, Rgb(0xFFFFFF), 4.5),
+        AccentText = EnsureContrast(accent, Blend(Colors.White, accent, 0x1F / 255d), 4.5),
         OnAccent = Luminance(accent) > 0.25 ? Rgb(0x15151A) : Colors.White,
+        FanAutoBlueText = EnsureContrast(Rgb(0x2F80ED), Rgb(0xF5F6F8), 4.5),
         Success = Rgb(0x1B7F3B),
-        Warn = Rgb(0xA66A00),
+        Warn = Rgb(0x7A4D00),
         Danger = Rgb(0xC42B1C),
+        DangerHover = Blend(Rgb(0xC42B1C), Colors.White, 0.12),
+        OnDanger = Colors.White,
         DangerSoft = WithAlpha(Rgb(0xC42B1C), 0x18),
         DangerBorder = WithAlpha(Rgb(0xC42B1C), 0x52),
         Hairline = WithAlpha(Colors.Black, 0x0F),
-        ControlBorder = WithAlpha(Colors.Black, 0x24),
-        HoverBorder = WithAlpha(Colors.Black, 0x3D),
+        ControlBorder = Rgb(0x7F8994),
+        HoverBorder = Rgb(0x67717C),
         Thumb = WithAlpha(Colors.Black, 0x30),
         RowAlt = WithAlpha(Colors.Black, 0x03),
-        ChartGrid = WithAlpha(Colors.Black, 0x10)
+        ChartGrid = Rgb(0x7F8994)
     };
 
     /// <summary>Publica la paleta como recursos de aplicación.</summary>
@@ -284,9 +293,12 @@ public static class ThemeService
             ["AccentBorderBrush"] = p.AccentBorder,
             ["AccentTextBrush"] = p.AccentText,
             ["OnAccentBrush"] = p.OnAccent,
+            ["FanAutoBlueTextBrush"] = p.FanAutoBlueText,
             ["SuccessBrush"] = p.Success,
             ["WarnBrush"] = p.Warn,
             ["DangerBrush"] = p.Danger,
+            ["DangerHoverBrush"] = p.DangerHover,
+            ["OnDangerBrush"] = p.OnDanger,
             ["DangerSoftBrush"] = p.DangerSoft,
             ["DangerBorderBrush"] = p.DangerBorder,
             ["HairlineBrush"] = p.Hairline,

@@ -20,7 +20,7 @@
                             <RadioButton Content="{DynamicResource Str_Tweaks_012}" Click="Profile_Click" CommandParameter="Basico" GroupName="TweakProfile" IsChecked="True" Style="{StaticResource SegmentRadio}" ToolTip="{DynamicResource Str_Tweaks_024}"/>
                             <RadioButton Content="{DynamicResource Str_Tweaks_013}" Click="Profile_Click" CommandParameter="Portatil" GroupName="TweakProfile" Style="{StaticResource SegmentRadio}" ToolTip="{DynamicResource Str_Tweaks_025}"/>
                             <RadioButton Content="{DynamicResource Str_Tweaks_014}" Click="Profile_Click" CommandParameter="Gaming" GroupName="TweakProfile" Style="{StaticResource SegmentRadio}" ToolTip="{DynamicResource Str_Tweaks_026}"/>
-                            <RadioButton Content="{DynamicResource Str_Tweaks_007}" Click="Profile_Click" CommandParameter="Avanzado" GroupName="TweakProfile" Style="{StaticResource SegmentRadio}" ToolTip="{DynamicResource Str_Tweaks_027}"/>
+                            <RadioButton Content="{DynamicResource Str_Tweaks_043}" Click="Profile_Click" CommandParameter="Avanzado" GroupName="TweakProfile" Style="{StaticResource SegmentRadio}" ToolTip="{DynamicResource Str_Tweaks_027}"/>
                         </StackPanel>
                     </Border>
                 </WrapPanel>

@@ -108,7 +108,7 @@ $newSetup = Replace-Once $setupText '#define\s+MyAppVersion\s+"\d+\.\d+\.\d+"' "
 
 # 3) Documentación: primera línea de cada archivo.
 $readmeText = Read-Source $readmePath
-$newReadme = Replace-Once $readmeText '\A# GearShift \d+\.\d+\.\d+' "# GearShift $targetVersion" "README.md"
+$newReadme = Replace-Once $readmeText '\A# GearShift(?: \d+\.\d+\.\d+)?' "# GearShift $targetVersion" "README.md"
 
 $readmeEsText = Read-Source $readmeEsPath
 $newReadmeEs = Replace-Once $readmeEsText '\AGearShift \d+\.\d+\.\d+' "GearShift $targetVersion" "readme.txt"

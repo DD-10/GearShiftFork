@@ -108,8 +108,12 @@
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="{DynamicResource Str_Gpu_ReadOnlyBanner}" Style="{StaticResource MutedText}"
-                                           FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="{DynamicResource Str_Gpu_ReadOnlyBanner}" Style="{StaticResource MutedText}"
+                                               FontSize="12" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding GpuTelemetryDetail}" Style="{StaticResource MutedText}"
+                                               FontSize="11" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                </StackPanel>
                                 <StackPanel Grid.Column="1" Margin="0,0,18,0" VerticalAlignment="Center">
                                     <TextBlock Text="{DynamicResource Str_Gpu_LoadLabel}" Style="{StaticResource MetricLabel}" FontSize="10"/>
                                     <TextBlock Text="{Binding GpuLoadText}" FontSize="14" FontWeight="SemiBold" Margin="0,2,0,0"/>
@@ -173,7 +177,8 @@
                                         </StackPanel>
                                     </Grid>
                                     <controls:GpuLiveChart x:Name="GpuHistory" Height="108" Margin="0,3,0,0"
-                                                           ToolTip="{DynamicResource Str_Gpu_087}"/>
+                                                           ToolTip="{DynamicResource Str_Gpu_087}"
+                                                           AutomationProperties.Name="{DynamicResource Str_Gpu_161}"/>
                                     <Grid Margin="0,3,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -327,7 +332,7 @@
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource ModeAutoLabel}">
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsChecked, ElementName=FanToggle}" Value="False">
-                                                    <Setter Property="Foreground" Value="{DynamicResource FanAutoBlueBrush}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource FanAutoBlueTextBrush}"/>
                                                     <Setter Property="FontWeight" Value="SemiBold"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
@@ -387,6 +392,7 @@
                                                    FontSize="11" TextWrapping="NoWrap"/>
                                     </Grid>
                                     <controls:CurveGraph x:Name="FanGraph" Height="240" Margin="0,3,0,0"
+                                                         AutomationProperties.Name="{DynamicResource Str_Gpu_159}"
                                                          XMin="30" XMax="100" YMin="0" YMax="100"
                                                          XStep="10" YStep="20" XTitle="°C" YTitle="%"
                                                          AllowAddRemove="False" MaxPoints="6"
@@ -509,7 +515,7 @@
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource ModeAutoLabel}">
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsChecked, ElementName=VfToggle}" Value="False">
-                                                    <Setter Property="Foreground" Value="{DynamicResource FanAutoBlueBrush}"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource FanAutoBlueTextBrush}"/>
                                                     <Setter Property="FontWeight" Value="SemiBold"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
@@ -551,6 +557,7 @@
                                                FontSize="11.5" TextWrapping="NoWrap"/>
                                 </Grid>
                                 <controls:CurveGraph x:Name="VfGraph" Height="330" Margin="0,4,0,0"
+                                                     AutomationProperties.Name="{DynamicResource Str_Gpu_160}"
                                                      XMin="400" XMax="1300" YMin="400" YMax="3000"
                                                      XStep="100" YStep="200"
                                                      XTitle="mV" YTitle="MHz"
@@ -819,7 +826,8 @@
                                 <ColumnDefinition Width="220"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{DynamicResource Str_Gpu_051}" VerticalAlignment="Center" FontSize="12.5"/>
-                            <ComboBox Grid.Column="1" SelectedIndex="{Binding NvDrsSettings.LowLatencyMode, Mode=TwoWay}">
+                            <ComboBox Grid.Column="1" SelectedIndex="{Binding NvDrsSettings.LowLatencyMode, Mode=TwoWay}"
+                                      AutomationProperties.Name="{DynamicResource Str_Gpu_051}">
                                 <ComboBoxItem Content="{DynamicResource Str_Gpu_072}"/>
                                 <ComboBoxItem Content="{DynamicResource Str_Gpu_073}"/>
                                 <ComboBoxItem Content="{DynamicResource Str_Gpu_074}"/>
@@ -834,7 +842,8 @@
                                 <ColumnDefinition Width="220"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{DynamicResource Str_Gpu_053}" VerticalAlignment="Center" FontSize="12.5"/>
-                            <TextBox Grid.Column="1" Text="{Binding NvDrsSettings.FrameRateLimitFps, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                            <TextBox Grid.Column="1" Text="{Binding NvDrsSettings.FrameRateLimitFps, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     AutomationProperties.Name="{DynamicResource Str_Gpu_053}"/>
                         </Grid>
                         <TextBlock Text="{DynamicResource Str_Gpu_054}"
                                    Style="{StaticResource MutedText}" FontSize="11.5" Margin="0,-4,0,10" TextWrapping="Wrap"/>
@@ -845,7 +854,8 @@
                                 <ColumnDefinition Width="220"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{DynamicResource Str_Gpu_055}" VerticalAlignment="Center" FontSize="12.5"/>
-                            <ComboBox Grid.Column="1" SelectedIndex="{Binding NvDrsSettings.ShaderCachePreset, Mode=TwoWay}">
+                            <ComboBox Grid.Column="1" SelectedIndex="{Binding NvDrsSettings.ShaderCachePreset, Mode=TwoWay}"
+                                      AutomationProperties.Name="{DynamicResource Str_Gpu_055}">
                                 <ComboBoxItem Content="{DynamicResource Str_Gpu_075}"/>
                                 <ComboBoxItem Content="{DynamicResource Str_Gpu_076}"/>
                                 <ComboBoxItem Content="{DynamicResource Str_Gpu_077}"/>
@@ -858,7 +868,8 @@
                                 <ColumnDefinition Width="220"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{DynamicResource Str_Gpu_056}" VerticalAlignment="Center" FontSize="12.5"/>
-                            <ComboBox Grid.Column="1" SelectedIndex="{Binding NvDrsSettings.PowerMode, Mode=TwoWay}">
+                            <ComboBox Grid.Column="1" SelectedIndex="{Binding NvDrsSettings.PowerMode, Mode=TwoWay}"
+                                      AutomationProperties.Name="{DynamicResource Str_Gpu_056}">
                                 <ComboBoxItem Content="{DynamicResource Str_Gpu_078}"/>
                                 <ComboBoxItem Content="{DynamicResource Str_Gpu_079}"/>
                             </ComboBox>

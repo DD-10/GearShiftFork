@@ -619,7 +619,7 @@
     <sys:String x:Key="Str_Tweaks_009">Requiere reinicio</sys:String>
     <sys:String x:Key="Str_Tweaks_010">Ningún ajuste coincide</sys:String>
     <sys:String x:Key="Str_Tweaks_011">Prueba con otra categoría, otro nivel de riesgo o limpia la búsqueda.</sys:String>
-    <sys:String x:Key="Str_Tweaks_012">Básico</sys:String>
+    <sys:String x:Key="Str_Tweaks_012">Diario</sys:String>
     <sys:String x:Key="Str_Tweaks_013">Portátil</sys:String>
     <sys:String x:Key="Str_Tweaks_014">Gaming</sys:String>
     <sys:String x:Key="Str_Tweaks_015">Actualizar</sys:String>
@@ -631,10 +631,10 @@
     <sys:String x:Key="Str_Tweaks_021">Recomendados</sys:String>
     <sys:String x:Key="Str_Tweaks_022">Limpiar</sys:String>
     <sys:String x:Key="Str_Tweaks_023">Aplicar seleccionados</sys:String>
-    <sys:String x:Key="Str_Tweaks_024">Ajustes seguros recomendados.</sys:String>
+    <sys:String x:Key="Str_Tweaks_024">Ajustes seguros recomendados para el uso diario.</sys:String>
     <sys:String x:Key="Str_Tweaks_025">Optimizado para equipos con batería.</sys:String>
-    <sys:String x:Key="Str_Tweaks_026">Prioriza juegos y latencia.</sys:String>
-    <sys:String x:Key="Str_Tweaks_027">Incluye ajustes avanzados.</sys:String>
+    <sys:String x:Key="Str_Tweaks_026">Para gamers: prioriza juegos y latencia.</sys:String>
+    <sys:String x:Key="Str_Tweaks_027">Para entusiastas: incluye ajustes avanzados; revísalos antes de aplicarlos.</sys:String>
     <sys:String x:Key="Str_Tweaks_028">Cierra y vuelve a abrir el Explorador para aplicar cambios de apariencia</sys:String>
     <sys:String x:Key="Str_Tweaks_029">Busca por nombre, descripción o notas (Ctrl+F)</sys:String>
     <sys:String x:Key="Str_Tweaks_030">Filtrar por categoría</sys:String>
@@ -650,6 +650,7 @@
     <sys:String x:Key="Str_Tweaks_040">No aplicado</sys:String>
     <sys:String x:Key="Str_Tweaks_041">Aplicado</sys:String>
     <sys:String x:Key="Str_Tweaks_042">El perfil solo selecciona cambios. Revisa la lista y aplica los que quieras.</sys:String>
+    <sys:String x:Key="Str_Tweaks_043">Entusiasta</sys:String>
     <sys:String x:Key="Str_Filter_State_Tooltip">Mostrar todos, aplicados o no aplicados</sys:String>
     <sys:String x:Key="Str_Filter_State_All">Todos los estados</sys:String>
     <sys:String x:Key="Str_Filter_State_Applied">Aplicado</sys:String>
@@ -729,4 +730,7 @@
     <sys:String x:Key="Str_Gpu_156">VOLTAJE DEL RIEL</sys:String>
     <sys:String x:Key="Str_Gpu_157">Desplazamiento del riel de voltaje (mV). Es independiente de la curva V/F; para undervolt de la curva usa «Limitar voltaje de la curva».</sys:String>
     <sys:String x:Key="Str_Gpu_158">El overclock de VRAM es independiente de la curva V/F y de los relojes del núcleo. Aplica solo el desplazamiento de memoria.</sys:String>
+    <sys:String x:Key="Str_Gpu_159">Editor de curva del ventilador</sys:String>
+    <sys:String x:Key="Str_Gpu_160">Editor de curva de voltaje/frecuencia</sys:String>
+    <sys:String x:Key="Str_Gpu_161">Historial de temperatura y ventilador de GPU</sys:String>
 </ResourceDictionary>

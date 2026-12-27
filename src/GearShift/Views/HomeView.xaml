@@ -101,16 +101,10 @@
                 <Border Style="{StaticResource Card}" Padding="20,18" Margin="0,12,0,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" MinWidth="96">
-                            <TextBlock Text="{DynamicResource Str_Home_010}" Style="{StaticResource MetricLabel}" HorizontalAlignment="Center"/>
-                            <TextBlock Text="{Binding AutopilotScoreText}" FontSize="30" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource AccentTextBrush}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="22,0,0,0">
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
                             <TextBlock Text="{DynamicResource Str_Home_011}" FontSize="15" FontWeight="SemiBold"/>
                             <TextBlock Text="{Binding AutopilotRecommendationText}" Foreground="{DynamicResource AccentTextBrush}"
                                        FontSize="12.5" FontWeight="Medium" Margin="0,4,0,0" TextWrapping="Wrap"/>
@@ -123,8 +117,9 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
-                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="18,0,0,0">
-                            <Button Content="{DynamicResource Str_Home_046}" Click="ApplyAutopilot_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,0,6"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="18,0,0,0">
+                            <Button Content="{DynamicResource Str_Home_046}" Click="ApplyAutopilot_Click" Style="{StaticResource PrimaryButton}"
+                                    Margin="0,0,0,6" IsEnabled="{Binding CanApplyAutopilotRecommendation}"/>
                             <Button Content="{DynamicResource Str_Home_047}" Click="RunAutopilot_Click" Style="{StaticResource ToolbarButton}"/>
                         </StackPanel>
                     </Grid>
@@ -319,7 +314,7 @@
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="{DynamicResource Str_Home_038}" Style="{StaticResource MutedText}" FontSize="12"/>
                                 <TextBlock FontSize="18" FontWeight="SemiBold" Margin="0,6,0,0">
-                                    <Run Text="{Binding CurrentBottleneck.DpcPercent, StringFormat={}{0:0.00}%}"/><Run Text=" · "/><Run Text="{Binding CurrentBottleneck.InterruptPercent, StringFormat={}{0:0.00}%}"/>
+                                    <Run Text="{Binding CurrentBottleneck.DpcMetricsText}"/>
                                 </TextBlock>
                             </StackPanel>
                             <StackPanel Grid.Column="3">

@@ -62,11 +62,14 @@
                         <TextBlock Text="{DynamicResource Str_Ram_020}" TextWrapping="Wrap"/>
                     </CheckBox>
                     <TextBlock Text="{DynamicResource Str_Ram_012}" Style="{StaticResource FieldLabel}"/>
-                    <TextBox Text="{Binding RamMinAvailableMb, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                    <TextBox Text="{Binding RamMinAvailableMb, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                             AutomationProperties.Name="{DynamicResource Str_Ram_012}"/>
                     <TextBlock Text="{DynamicResource Str_Ram_013}" Style="{StaticResource FieldLabel}"/>
-                    <TextBox Text="{Binding RamMaxUsedPercent, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                    <TextBox Text="{Binding RamMaxUsedPercent, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                             AutomationProperties.Name="{DynamicResource Str_Ram_013}"/>
                     <TextBlock Text="{DynamicResource Str_Ram_014}" Style="{StaticResource FieldLabel}"/>
-                    <TextBox Text="{Binding RamIntervalSeconds, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+                    <TextBox Text="{Binding RamIntervalSeconds, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                             AutomationProperties.Name="{DynamicResource Str_Ram_014}"/>
                     <TextBlock Style="{StaticResource MutedText}" FontSize="11.5" TextWrapping="Wrap" Margin="0,6,0,0"
                                Text="{DynamicResource Str_Ram_015}"/>
                     <Button Content="{DynamicResource Str_Ram_021}" Click="Save_Click" Style="{StaticResource PrimaryButton}" Margin="0,16,0,0"/>

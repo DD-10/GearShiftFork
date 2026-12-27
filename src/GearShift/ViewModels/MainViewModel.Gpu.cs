@@ -136,8 +136,9 @@ public sealed partial class MainViewModel
             : L.Tr("Telemetría NVAPI en tiempo real.");
 
     public Visibility GpuReadOnlyNoticeVisibility => GpuStatus.IsReadOnlyNonNvidia ? Visibility.Visible : Visibility.Collapsed;
-    public string GpuLoadText => GpuStatus.IsReadOnlyNonNvidia ? $"{GpuStatus.GpuLoadPercent}%" : "—";
-    public string GpuVramText => GpuStatus.IsReadOnlyNonNvidia && GpuStatus.VramTotalMb > 0
+    public string GpuLoadText => GpuStatus.IsReadOnlyNonNvidia && GpuStatus.HasGpuLoadData
+        ? $"{GpuStatus.GpuLoadPercent}%" : "—";
+    public string GpuVramText => GpuStatus.IsReadOnlyNonNvidia && GpuStatus.HasVramData && GpuStatus.VramTotalMb > 0
         ? $"{GpuStatus.VramUsedMb:N0} / {GpuStatus.VramTotalMb:N0} MB"
         : "—";
 

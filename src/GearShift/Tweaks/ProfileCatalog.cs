@@ -89,8 +89,8 @@ public static class ProfileCatalog
     {
         new(
             ProfileKind.Basico,
-            "Básico",
-            "Selección conservadora: privacidad y ajustes seguros recomendados para el uso diario.",
+            "Diario",
+            "Para el uso diario: selección conservadora de privacidad y ajustes seguros recomendados.",
             (t, _) => Baseline(t)),
 
         new(
@@ -102,13 +102,13 @@ public static class ProfileCatalog
         new(
             ProfileKind.Gaming,
             "Gaming",
-            "Prioriza juegos: Modo Juego, captura en segundo plano, ajustes de CPU, memoria y latencia. HAGS y la desactivación de compresión de memoria quedan fuera de la selección automática porque dependen del equipo y pueden causar tirones; actívalos a mano si los necesitas. Los ajustes avanzados no se marcan solos.",
+            "Para gamers: prioriza juegos con Modo Juego, captura en segundo plano y ajustes de CPU, memoria y latencia. HAGS y la desactivación de compresión de memoria quedan fuera de la selección automática porque dependen del equipo y pueden causar tirones; actívalos a mano si los necesitas. Los ajustes avanzados no se marcan solos.",
             (t, s) => Baseline(t) || GamingPerformance(t, s)),
 
         new(
             ProfileKind.Avanzado,
-            "Avanzado",
-            "Selecciona todos los tweaks disponibles excepto Debloat y acciones puntuales; incluye ajustes moderados y avanzados que requieren criterio. Quedan fuera los que reducen la seguridad o dependen del hardware (integridad de memoria, modo de baja latencia de la red y pausa de la indexación): márcalos a mano si los necesitas.",
+            "Entusiasta",
+            "Para entusiastas: selecciona todos los tweaks disponibles excepto Debloat y acciones puntuales; incluye ajustes moderados y avanzados que requieren criterio. Quedan fuera los que reducen la seguridad o dependen del hardware (integridad de memoria, modo de baja latencia de la red y pausa de la indexación): márcalos a mano si los necesitas.",
             (t, _) => Advanced(t)),
     };
 

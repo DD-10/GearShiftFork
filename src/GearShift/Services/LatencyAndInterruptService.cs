@@ -16,7 +16,8 @@ public sealed record DpcSample(
     double InterruptTimePercent,
     double DpcsPerSec,
     string HealthSource,
-    string HintSource)
+    string HintSource,
+    bool IsAvailable = false)
 {
     public string HealthLabel => LocalizationService.Tr(HealthSource);
     public string TopDriverHint => LocalizationService.Tr(HintSource);
@@ -121,34 +122,43 @@ public sealed class LatencyAndInterruptService : IDisposable
         lock (_sampleSync)
         {
             EnsureCounters();
-            double dpc = 0, irq = 0, rate = 0;
+            if (_dpcPercent is null || _irqPercent is null || _dpcsPerSec is null)
+                return UnavailableDpcSample();
+
             try
             {
-                if (_dpcPercent is not null) dpc = Math.Round(_dpcPercent.NextValue(), 2);
-                if (_irqPercent is not null) irq = Math.Round(_irqPercent.NextValue(), 2);
-                if (_dpcsPerSec is not null) rate = Math.Round(_dpcsPerSec.NextValue(), 0);
+                var dpc = Math.Round(_dpcPercent.NextValue(), 2);
+                var irq = Math.Round(_irqPercent.NextValue(), 2);
+                var rate = Math.Round(_dpcsPerSec.NextValue(), 0);
+                if (!double.IsFinite(dpc) || !double.IsFinite(irq) || !double.IsFinite(rate)
+                    || dpc < 0 || irq < 0 || rate < 0)
+                    return UnavailableDpcSample();
+
+                var health = (dpc + irq) switch
+                {
+                    <= 1.5 => "Óptima (sin picos DPC/ISR)",
+                    <= 4.5 => "Moderada (carga normal de drivers)",
+                    _ => "Elevada (revisa drivers de red, audio o USB)"
+                };
+
+                var hint = dpc + irq > 3.5
+                    ? "Sugerencia: separa GPU, USB xHCI y Red en núcleos distintos en la subpestaña MSI-X."
+                    : "Carga de interrupciones estable.";
+
+                return new DpcSample(dpc, irq, rate, health, hint, IsAvailable: true);
             }
             catch { }
-
-            var health = (dpc + irq) switch
-            {
-                <= 1.5 => "Óptima (sin picos DPC/ISR)",
-                <= 4.5 => "Moderada (carga normal de drivers)",
-                _ => "Elevada (revisa drivers de red, audio o USB)"
-            };
-
-            var hint = dpc + irq > 3.5
-                ? "Sugerencia: separa GPU, USB xHCI y Red en núcleos distintos en la subpestaña MSI-X."
-                : "Carga de interrupciones estable.";
-
-            return new DpcSample(dpc, irq, rate, health, hint);
+            return UnavailableDpcSample();
         }
     }
+
+    private static DpcSample UnavailableDpcSample() =>
+        new(0, 0, 0, "No disponible",
+            "Contadores DPC/ISR no disponibles. Comprueba el acceso a los contadores de rendimiento de Windows.");
 
     private void EnsureCounters()
     {
         if (_countersInit) return;
-        _countersInit = true;
         try
         {
             _dpcPercent = new PerformanceCounter("Processor", "% DPC Time", "_Total", true);
@@ -157,9 +167,13 @@ public sealed class LatencyAndInterruptService : IDisposable
             _dpcPercent.NextValue();
             _irqPercent.NextValue();
             _dpcsPerSec.NextValue();
+            _countersInit = true;
         }
         catch
         {
+            _dpcPercent?.Dispose();
+            _irqPercent?.Dispose();
+            _dpcsPerSec?.Dispose();
             _dpcPercent = null;
             _irqPercent = null;
             _dpcsPerSec = null;

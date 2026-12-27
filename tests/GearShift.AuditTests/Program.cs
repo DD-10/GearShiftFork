@@ -228,6 +228,7 @@ try
     TestGpuVfGridAndVoltageLimit();
     TestPresentMonCsvAnalyzer();
     TestGameEnginePolicies();
+    TestAutopilotDiagnostic();
 
     Console.WriteLine($"OK_PHASE3: CPU={topo.SummaryText} | SysTimer={sysRes.CurrentMs:F2} ms ({sysRes.MinMs:F2}-{sysRes.MaxMs:F2}) | StandbyAvg={avgMemMs:F2} ms | DpcAvg={avgDpcMs:F2} ms | RevLimiterAvg={avgPbMs:F2} ms | SleepWakeAvg={timer.AverageWakeMs:F2} ms");
     return 0;
@@ -323,6 +324,62 @@ static void TestGameEnginePolicies()
         try { File.Delete(path); } catch { }
     }
     Console.WriteLine("OK_GAME_ENGINE: perfil automático, afinidad por topología, plan de energía, NvAPI DRS y perfiles por juego");
+}
+
+static void TestAutopilotDiagnostic()
+{
+    var system = new SystemSnapshot
+    {
+        Cpu = "Test CPU",
+        Ram = "16 GB",
+        Gpu = "Test GPU",
+        IsLaptop = false
+    };
+    var topology = new CpuTopologyInfo(4, 8, true, false, 8, 0, 1, false,
+        0xFF, 0xFF, 0, 0xFF, 0, 0x55);
+    var memory = new MemoryListSnapshot(0, 0, 0, 0, false);
+    var dpc = new DpcSample(0, 0, 0, "Sin muestrear", "");
+
+    var noTweaks = TelemetryAndBenchmarkService.RunAutopilotDiagnostic(
+        system, topology, memory, dpc, isLaptop: false, appliedTweaksCount: 0);
+    var manyTweaks = TelemetryAndBenchmarkService.RunAutopilotDiagnostic(
+        system, topology, memory, dpc, isLaptop: false, appliedTweaksCount: 6);
+    Assert(noTweaks.Score == manyTweaks.Score,
+        "Autopilot score does not reward tweak count");
+    var highStandby = TelemetryAndBenchmarkService.RunAutopilotDiagnostic(
+        system, topology, new MemoryListSnapshot(4096, 0, 0, 0, true), dpc,
+        isLaptop: false, appliedTweaksCount: 0);
+    Assert(noTweaks.Score == highStandby.Score,
+        "Unavailable memory telemetry does not score as healthy memory");
+    Assert(noTweaks.Score == 70,
+        "Unavailable DPC telemetry does not increase the Autopilot score");
+    Assert(!noTweaks.Findings.Any(finding => finding.Contains("Latencia DPC/ISR saludable", StringComparison.Ordinal)),
+        "Unavailable DPC telemetry is not reported as healthy");
+    var unavailableBottleneck = TelemetryAndBenchmarkService.CaptureBottleneckSample(
+        0, null, dpc, new MemoryListSnapshot(0, 0, 0, 0, true));
+    Assert(unavailableBottleneck.BottleneckSource.Contains("no disponible", StringComparison.OrdinalIgnoreCase),
+        "Bottleneck summary marks unavailable DPC telemetry as a partial result");
+    var unavailableBenchmark = TelemetryAndBenchmarkService.BuildSession(
+        "Test", new[] { unavailableBottleneck }, Array.Empty<double>());
+    Assert(!unavailableBenchmark.HasDpcData,
+        "Benchmark excludes unavailable DPC telemetry from its measured data");
+    var healthyDpc = new DpcSample(0, 0, 0, "Óptima (sin picos DPC/ISR)", "Carga de interrupciones estable.", true);
+    var healthyDpcReport = TelemetryAndBenchmarkService.RunAutopilotDiagnostic(
+        system, topology, memory, healthyDpc, isLaptop: false, appliedTweaksCount: 0);
+    Assert(healthyDpcReport.Score == noTweaks.Score + 15,
+        "Autopilot awards its DPC health adjustment only when telemetry is available");
+    var healthyMemory = TelemetryAndBenchmarkService.RunAutopilotDiagnostic(
+        system, topology, new MemoryListSnapshot(0, 0, 0, 0, true), dpc,
+        isLaptop: false, appliedTweaksCount: 0);
+    Assert(healthyMemory.Score > noTweaks.Score,
+        "Supported healthy memory receives its measured score adjustment");
+    Assert(noTweaks.RecommendedKind == ProfileKind.Basico,
+        "Desktop Autopilot recommendation defaults to a daily-use profile");
+    Assert(noTweaks.RecommendedProfileName == "Diario",
+        "Desktop Autopilot recommendation uses the visible daily profile name");
+    Assert(TelemetryAndBenchmarkService.RunAutopilotDiagnostic(
+        system, topology, memory, dpc, isLaptop: true, appliedTweaksCount: 0).RecommendedKind == ProfileKind.Portatil,
+        "Laptop Autopilot recommendation preserves battery-conscious profile");
 }
 
 static void TestSimulatedHybridTopology()
@@ -684,5 +741,7 @@ static void RunHardeningStressTests(string tempDir, SystemInfoService sysInfo)
     Assert(!lat.ResetInterruptPolicy(fakeDev, out var resetNoBackupMsg) && !string.IsNullOrWhiteSpace(resetNoBackupMsg),
         "ResetInterruptPolicy no borra valores sin respaldo propio");
     lat.RestoreAllStored();
+    CatalogAuditTests.Run();
+    NonNvidiaGpuTelemetryAuditTests.Run();
     Console.WriteLine("OK_HARDENING_STRESS: SettingsRecovery + Concurrency + EngineGate + ProtectedRegistry + LatencyRestore");
 }

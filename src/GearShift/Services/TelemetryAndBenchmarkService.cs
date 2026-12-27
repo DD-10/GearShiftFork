@@ -20,6 +20,10 @@ public sealed record BottleneckSnapshot(
 {
     public string BottleneckVerdict => LocalizationService.Tr(BottleneckSource);
     public string GpuLoadText => GpuPercent.HasValue ? $"{GpuPercent.Value:0.0}%" : LocalizationService.Tr("N/D");
+    public string DpcMetricsText => IsDpcAvailable
+        ? $"{DpcPercent:0.00}% · {InterruptPercent:0.00}%"
+        : LocalizationService.Tr("N/D");
+    public bool IsDpcAvailable { get; init; }
 }
 
 public sealed record BenchmarkSession(
@@ -34,7 +38,10 @@ public sealed record BenchmarkSession(
     double AvgFreeMb,
     double TimerWakeAvgMs,
     double TimerWakeP99Ms,
-    double TimerWakeMaxMs);
+    double TimerWakeMaxMs)
+{
+    public bool HasDpcData { get; init; }
+}
 
 public sealed class AutopilotReport
 {
@@ -82,7 +89,7 @@ public static class TelemetryAndBenchmarkService
         double? gpu = gpuPercent.HasValue ? Math.Round(gpuPercent.Value, 1) : null;
 
         string verdict;
-        if (dpc.DpcTimePercent + dpc.InterruptTimePercent >= 3.5)
+        if (dpc.IsAvailable && dpc.DpcTimePercent + dpc.InterruptTimePercent >= 3.5)
             verdict = "Latencia DPC/ISR elevada (revisa drivers, red o Interrupt Affinity).";
         else if (gpu.HasValue && gpu.Value >= 92 && cpu < 75)
             verdict = "Carga alta en GPU (escenario limitado por GPU).";
@@ -90,6 +97,8 @@ public static class TelemetryAndBenchmarkService
             verdict = "Carga alta en CPU (revisa procesos en segundo plano, Turbo o afinidad).";
         else if (memList.Supported && memList.FreeMb < 512 && memList.StandbyMb > 4096)
             verdict = "RAM libre baja con Standby alta (puede provocar paginación o micro-tirones).";
+        else if (!dpc.IsAvailable)
+            verdict = "Resultado parcial: telemetría DPC/ISR no disponible.";
         else
             verdict = "Sin cuellos de botella medibles en esta muestra.";
 
@@ -101,7 +110,10 @@ public static class TelemetryAndBenchmarkService
             Math.Round(dpc.DpcsPerSec, 0),
             memList.StandbyMb,
             memList.FreeMb,
-            verdict);
+            verdict)
+        {
+            IsDpcAvailable = dpc.IsAvailable
+        };
     }
 
     public static BenchmarkSession BuildSession(
@@ -109,7 +121,7 @@ public static class TelemetryAndBenchmarkService
         IReadOnlyList<BottleneckSnapshot> samples,
         IReadOnlyList<double> timerWakeSamplesMs)
     {
-        var sortedDpc = samples.Select(s => s.DpcPercent).OrderBy(x => x).ToList();
+        var sortedDpc = samples.Where(s => s.IsDpcAvailable).Select(s => s.DpcPercent).OrderBy(x => x).ToList();
         var p99Dpc = sortedDpc.Count == 0
             ? 0
             : sortedDpc[Math.Clamp((int)Math.Ceiling(sortedDpc.Count * 0.99) - 1, 0, sortedDpc.Count - 1)];
@@ -133,13 +145,16 @@ public static class TelemetryAndBenchmarkService
             samples.Count,
             Math.Round(samples.Average(s => s.CpuPercent), 1),
             avgGpu,
-            Math.Round(samples.Average(s => s.DpcPercent), 2),
+            sortedDpc.Count > 0 ? Math.Round(sortedDpc.Average(), 2) : 0,
             Math.Round(p99Dpc, 2),
             Math.Round(samples.Average(s => s.StandbyMb), 0),
             Math.Round(samples.Average(s => s.FreeMb), 0),
             timerAvg,
             timerP99,
-            timerMax);
+            timerMax)
+        {
+            HasDpcData = sortedDpc.Count > 0
+        };
     }
 
     public static AutopilotReport RunAutopilotDiagnostic(
@@ -151,18 +166,25 @@ public static class TelemetryAndBenchmarkService
         int appliedTweaksCount)
     {
         var findings = new List<(string Template, object?[] Args)>();
-        var score = 55;
+        var score = 70;
 
         findings.Add(("CPU: {0} ({1})", new object?[] { sys.Cpu, topo.SummaryText }));
         if (topo.IsHybrid || topo.IsDualCcd)
             findings.Add(("Topología asimétrica detectada: conviene fijar juegos a P-Cores o CCD0 (3D V-Cache).", Array.Empty<object?>()));
 
-        if (memList.Supported && memList.StandbyMb > 2048)
-            findings.Add(("Standby List alta ({0:N0} MB): revisa el Vigilante Standby si notas tirones por falta de RAM libre.", new object?[] { memList.StandbyMb }));
-        else
-            score += 10;
+        if (memList.Supported)
+        {
+            if (memList.StandbyMb > 2048)
+                findings.Add(("Standby List alta ({0:N0} MB): revisa el Vigilante Standby si notas tirones por falta de RAM libre.", new object?[] { memList.StandbyMb }));
+            else
+                score += 10;
+        }
 
-        if (dpc.DpcTimePercent + dpc.InterruptTimePercent <= 2.0)
+        if (!dpc.IsAvailable)
+        {
+            findings.Add(("Telemetría DPC/ISR no disponible; se omitió del diagnóstico.", Array.Empty<object?>()));
+        }
+        else if (dpc.DpcTimePercent + dpc.InterruptTimePercent <= 2.0)
         {
             score += 15;
             findings.Add(("Latencia DPC/ISR saludable ({0:F2}% / {1:F2}%).", new object?[] { dpc.DpcTimePercent, dpc.InterruptTimePercent }));
@@ -172,9 +194,6 @@ public static class TelemetryAndBenchmarkService
             findings.Add(("Latencia DPC/ISR algo alta ({0:F2}%): revisa drivers o Interrupt Affinity.", new object?[] { dpc.DpcTimePercent }));
         }
 
-        if (appliedTweaksCount >= 6) score += 15;
-        else findings.Add(("Solo {0} ajustes de sistema aplicados; hay margen de mejora.", new object?[] { appliedTweaksCount }));
-
         var gameFolders = DefenderAndStorageService.DetectGameFolders();
         var unexcluded = gameFolders.Count(f => !f.IsExcludedInDefender);
         if (unexcluded > 0)
@@ -182,13 +201,13 @@ public static class TelemetryAndBenchmarkService
         else if (gameFolders.Count > 0)
             score += 5;
 
-        var recKind = isLaptop ? ProfileKind.Portatil : ProfileKind.Gaming;
+        var recKind = isLaptop ? ProfileKind.Portatil : ProfileKind.Basico;
         var recName = isLaptop
             ? "Portátil Optimizado"
-            : (dpc.DpcTimePercent > 2.5 ? "Gaming Baja Latencia" : "Gaming y Rendimiento");
+            : "Diario";
         var recReason = isLaptop
             ? "Mejora respuesta, RAM y fluidez cuidando la batería."
-            : "Prioriza juegos, baja latencia y respuesta del sistema según tu hardware.";
+            : "Para el uso diario: selección conservadora de privacidad y ajustes seguros recomendados.";
 
         return new AutopilotReport(
             Math.Clamp(score, 0, 100),

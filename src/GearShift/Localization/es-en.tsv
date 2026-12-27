@@ -1,4 +1,5 @@
 ORIGEN	SOURCE
+No se pudo asociar la telemetría de carga y VRAM de Windows con certeza a esta GPU.	Windows GPU load and VRAM telemetry could not be reliably matched to this adapter.
 Qué limpiar	What to clean
 Solo cachés y temporales. Tus documentos y sesiones abiertas se conservan.	Caches and temporary files only. Your documents and open sessions are preserved.
 Limpieza programada	Scheduled cleanup
@@ -276,6 +277,10 @@ Las acciones que ejecutes aparecerán aquí.	Actions you run will appear here.
 Monitor en vivo (CPU · GPU · latencia · RAM)	Live monitor (CPU · GPU · latency · RAM)
 GPU (NVAPI)	GPU (NVAPI)
 DPC / ISR	DPC / ISR
+DPC {0:+0.00;-0.00;0.00}%	DPC {0:+0.00;-0.00;0.00}%
+DPC {0:F2}% (P99 {1:F2}%)	DPC {0:F2}% (P99 {1:F2}%)
+DPC N/D	DPC N/A
+DPC N/D (dato no disponible en una o ambas muestras)	DPC N/A (measurement unavailable in one or both samples)
 STANDBY / LIBRE	STANDBY / FREE
 Comparativa antes y después	Before and after comparison
 Nota de reproducibilidad: cierra descargas o apps pesadas en segundo plano y espera estabilidad térmica antes de comparar Antes vs. Después. FPS, 1%/0.1% lows y frametimes requieren un proveedor externo (ETW/PresentMon) y no se estiman aquí.	Reproducibility note: close downloads or heavy background apps and wait for thermal stability before comparing Before vs. After. FPS, 1%/0.1% lows, and frametimes require an external provider (ETW/PresentMon) and are not estimated here.
@@ -457,6 +462,11 @@ Requiere reinicio	Requires restart
 Ningún ajuste coincide	No tweaks match
 Prueba con otra categoría, otro nivel de riesgo o limpia la búsqueda.	Try another category, another risk level, or clear the search.
 Básico	Basic
+Diario	Daily
+Entusiasta	Enthusiast
+Para el uso diario: selección conservadora de privacidad y ajustes seguros recomendados.	For everyday use: a conservative set of recommended safe tweaks and privacy settings.
+Para gamers: prioriza juegos con Modo Juego, captura en segundo plano y ajustes de CPU, memoria y latencia. HAGS y la desactivación de compresión de memoria quedan fuera de la selección automática porque dependen del equipo y pueden causar tirones; actívalos a mano si los necesitas. Los ajustes avanzados no se marcan solos.	For gamers: prioritizes gaming with Game Mode, background capture, and CPU, memory, and latency tweaks. HAGS and disabling memory compression are excluded from automatic selection because they depend on the PC and can cause stutter; enable them manually if needed. Advanced tweaks are not selected automatically.
+Para entusiastas: selecciona todos los tweaks disponibles excepto Debloat y acciones puntuales; incluye ajustes moderados y avanzados que requieren criterio. Quedan fuera los que reducen la seguridad o dependen del hardware (integridad de memoria, modo de baja latencia de la red y pausa de la indexación): márcalos a mano si los necesitas.	For enthusiasts: selects all available tweaks except Debloat and one-off actions; includes moderate and advanced tweaks that require judgment. Those that reduce security or depend on hardware (memory integrity, network low-latency mode, and indexing pause) are excluded: select them manually if needed.
 Portátil	Laptop
 Reiniciar Explorador	Restart Explorer
 Punto de restauración	Restore point
@@ -518,6 +528,7 @@ Analizando archivos y cachés...	Analyzing files and caches...
 Analizando y limpiando procesos secundarios...	Analyzing and cleaning background processes...
 Anterior	Previous
 Antes: DPC {0:F2}% (P99 {1:F2}%) · Timer {2:F2} ms (P99 {3:F2} ms) · Standby {4:N0} MB.	Before: DPC {0:F2}% (P99 {1:F2}%) · Timer {2:F2} ms (P99 {3:F2} ms) · Standby {4:N0} MB.
+Antes: {0} · Timer {1:F2} ms (P99 {2:F2} ms) · Standby {3:N0} MB.	Before: {0} · Timer {1:F2} ms (P99 {2:F2} ms) · Standby {3:N0} MB.
 Análisis completado: {0} recuperables.	Analysis complete: {0} recoverable.
 Aplicación completada. OK: {0}, errores: {1}.	Apply complete. OK: {0}, errors: {1}.
 Aplicando curva V/F...	Applying V/F curve...
@@ -604,6 +615,7 @@ DPC: {0:F2}% · ISR: {1:F2}% · {2:N0} DPC/s — {3}	DPC: {0:F2}% · ISR: {1:F2}
 Debloat {0}: {1} operaciones seleccionadas. Revisa la lista antes de ejecutar.	Debloat {0}: {1} operations selected. Review the list before running.
 Delivery Optimization limitado (modo 0).	Delivery Optimization limited (mode 0).
 Delta real (Después vs Antes): DPC {0:+0.00;-0.00;0.00}% · Timer prom. {1:+0.00;-0.00;0.00} ms (P99 {2:+0.00;-0.00;0.00} ms) · Standby {3:+#,0;-#,0;0} MB	Real delta (After vs Before): DPC {0:+0.00;-0.00;0.00}% · Avg. Timer {1:+0.00;-0.00;0.00} ms (P99 {2:+0.00;-0.00;0.00} ms) · Standby {3:+#,0;-#,0;0} MB
+Delta real (Después vs Antes): {0} · Timer prom. {1:+0.00;-0.00;0.00} ms (P99 {2:+0.00;-0.00;0.00} ms) · Standby {3:+#,0;-#,0;0} MB	Real delta (After vs Before): {0} · Avg. Timer {1:+0.00;-0.00;0.00} ms (P99 {2:+0.00;-0.00;0.00} ms) · Standby {3:+#,0;-#,0;0} MB
 Desactivado	Disabled
 Desactivado. El cambio se aplica al próximo inicio de sesión.	Disabled. The change applies at the next sign-in.
 Desactivado: se aplica tu curva sin cambios. Con la GPU muy caliente el controlador puede bajar relojes.	Off: your curve is applied unchanged. With a very hot GPU the driver may reduce clocks.
@@ -624,6 +636,7 @@ Desplazamientos aplicados y verificados: núcleo {0:+0;-0;0} MHz, memoria {1:+0;
 Desplazamientos aplicados y verificados: núcleo {0:+0;-0;0} MHz, memoria {1:+0;-0;0} MHz, voltaje {2:+0;-0;0} mV (techo del riel).	Offsets applied and verified: core {0:+0;-0;0} MHz, memory {1:+0;-0;0} MHz, voltage {2:+0;-0;0} mV (rail ceiling).
 Después	After
 Después: DPC {0:F2}% (P99 {1:F2}%) · Timer {2:F2} ms (P99 {3:F2} ms) · Standby {4:N0} MB.	After: DPC {0:F2}% (P99 {1:F2}%) · Timer {2:F2} ms (P99 {3:F2} ms) · Standby {4:N0} MB.
+Después: {0} · Timer {1:F2} ms (P99 {2:F2} ms) · Standby {3:N0} MB.	After: {0} · Timer {1:F2} ms (P99 {2:F2} ms) · Standby {3:N0} MB.
 Detectado · no reversible	Detected · not reversible
 Detectado · restauración disponible	Detected · restore available
 Detectado · sin respaldo	Detected · no backup
@@ -632,7 +645,7 @@ Detectando estado real de los ajustes en segundo plano...	Detecting actual tweak
 Detenida por seguridad · pulsa Aplicar curva para reanudar	Stopped for safety · click Apply curve to resume
 Devolviendo el ventilador al modo automático...	Returning fan to automatic mode...
 Devolviendo la curva V/F al modo automático...	Returning V/F curve to automatic mode...
-Diagnóstico completado: puntuación {0}.	Diagnostic complete: score {0}.
+Diagnóstico Autopilot listo. Revisa el perfil recomendado y los hallazgos antes de aplicar.	Autopilot diagnostic ready. Review the recommended profile and findings before applying.
 Diagnóstico pospuesto: hay un juego abierto.	Diagnostic postponed: a game is running.
 Diagnóstico pospuesto: no se pudo verificar la protección de procesos.	Diagnostic postponed: could not verify process protection.
 DirectStorage + BypassIO activos en {0} ({1})	DirectStorage + BypassIO active on {0} ({1})
@@ -823,6 +836,8 @@ Motor ya no está activo.	Engine is no longer running.
 Motor: detenido.	Engine: stopped.
 Motor: no se pudo detener.	Engine: could not stop.
 N/D	N/A
+Resultado parcial: telemetría DPC/ISR no disponible.	Partial result: DPC/ISR telemetry unavailable.
+Telemetría DPC/ISR no disponible; se omitió del diagnóstico.	DPC/ISR telemetry unavailable; it was omitted from the diagnostic.
 NVAPI aceptó la curva pero el controlador no la aplicó. Se ha restaurado la curva anterior.	NVAPI accepted the curve but the driver did not apply it. The previous curve has been restored.
 NVAPI aceptó los relojes pero el controlador no los aplicó. Se han restaurado los valores anteriores.	NVAPI accepted the clocks but the driver did not apply them. Previous values have been restored.
 NVAPI activa · administrador	NVAPI active · administrator
@@ -844,6 +859,7 @@ No	No
 No compatible	Unsupported
 No detectada	Not detected
 No disponible	Unavailable
+Contadores DPC/ISR no disponibles. Comprueba el acceso a los contadores de rendimiento de Windows.	DPC/ISR counters are unavailable. Check access to Windows performance counters.
 No existe respaldo previo de TCP/IP.	There is no previous TCP/IP backup.
 No existe respaldo previo de energía USB/HID.	There is no previous USB/HID power backup.
 No hay cambios de inicio que restaurar.	There are no startup changes to restore.

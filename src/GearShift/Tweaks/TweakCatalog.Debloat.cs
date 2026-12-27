@@ -469,10 +469,26 @@ public static partial class TweakCatalog
             Notes = "No se restaura automáticamente. Reinstala la app desde Microsoft Store si la necesitas.",
             Apply = ctx =>
             {
-                var script = $@"
-                    $name = '{packageName}'
-                    $installed = @(Get-AppxPackage -Name $name -AllUsers -ErrorAction SilentlyContinue)
-                    $provisioned = @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object {{ $_.DisplayName -eq $name }})
+                var script = BuildAppxRemovalScript(packageName);
+                var result = ShellRunner.PowerShell(script);
+                return new(result.ok, result.ok ? result.stdout.Trim() : result.msg);
+            },
+            Detect = ctx =>
+            {
+                var present = ctx.Appx?.IsPresent(packageName);
+                return present.HasValue ? !present.Value : null;
+            }
+        };
+    }
+
+    internal static string BuildAppxRemovalScript(string packageName)
+    {
+        var quotedName = packageName.Replace("'", "''", StringComparison.Ordinal);
+        return $@"
+                    $ErrorActionPreference = 'Stop'
+                    $name = '{quotedName}'
+                    $installed = @(Get-AppxPackage -Name $name -AllUsers -ErrorAction Stop)
+                    $provisioned = @(Get-AppxProvisionedPackage -Online -ErrorAction Stop | Where-Object {{ $_.DisplayName -eq $name }})
 
                     if ($installed.Count -eq 0 -and $provisioned.Count -eq 0) {{
                         Write-Output 'El paquete ya estaba ausente.'
@@ -492,15 +508,6 @@ public static partial class TweakCatalog
                         throw 'El paquete sigue presente después de la eliminación.'
                     }}
                     Write-Output 'Paquete eliminado para los usuarios actuales y los nuevos perfiles.'";
-                var result = ShellRunner.PowerShell(script);
-                return new(result.ok, result.ok ? result.stdout.Trim() : result.msg);
-            },
-            Detect = ctx =>
-            {
-                var present = ctx.Appx?.IsPresent(packageName);
-                return present.HasValue ? !present.Value : null;
-            }
-        };
     }
 
     private static Tweak EdgePoliciesTweak() => RegToggle(
