@@ -77,7 +77,14 @@ public sealed partial class MainViewModel
     public bool GpuApplyOnStartup
     {
         get => Settings.GpuApplyOnStartup;
-        set { Settings.GpuApplyOnStartup = value; _settingsService.ScheduleSave(); OnPropertyChanged(); }
+        set
+        {
+            if (Settings.GpuApplyOnStartup == value) return;
+            Settings.GpuApplyOnStartup = value;
+            _settingsService.ScheduleSave();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(GpuStartupStatusText));
+        }
     }
 
     public ObservableCollection<string> CustomTurboExecutables { get; } = new();

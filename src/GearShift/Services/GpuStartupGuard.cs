@@ -35,6 +35,7 @@ public sealed class GpuStartupGuard : IDisposable
 
     private Timer? _windowTimer;
     private readonly TimeSpan _stabilityWindow;
+    private int _incidents;
     private bool _disposed;
 
     public GpuStartupGuard(string directory, Func<bool>? isSafeMode = null, Func<DateTimeOffset>? now = null,
@@ -46,7 +47,11 @@ public sealed class GpuStartupGuard : IDisposable
         _isSafeMode = isSafeMode ?? IsSafeModeDefault;
         _now = now ?? (() => DateTimeOffset.UtcNow);
         _stabilityWindow = stabilityWindow ?? TimeSpan.FromSeconds(StabilityWindowSeconds);
-        LoadIncidents();
+        // Lee el estado duradero desde disco: el motor y la UI usan instancias distintas
+        // del guarda sobre el mismo directorio, así que las propiedades deben reflejar
+        // siempre lo que hay escrito en los archivos, no una copia en memoria.
+        TryReadMarker(out _);
+        _incidents = ReadIncidentsFromDisk();
     }
 
     /// <summary>Hay un marcador pendiente: el arranque anterior no terminó la ventana de estabilidad.</summary>
@@ -55,11 +60,11 @@ public sealed class GpuStartupGuard : IDisposable
     /// <summary>El sistema está en modo seguro: no se deben escribir valores en la GPU.</summary>
     public bool IsSafeMode => _isSafeMode();
 
-    /// <summary>Número de incidencias registradas (persistido).</summary>
-    public int Incidents { get; private set; }
+    /// <summary>Número de incidencias registradas (persistido; se re-lee desde disco).</summary>
+    public int Incidents => _incidents;
 
     /// <summary>Tras dos incidencias se deshabilitó aplicar al arranque.</summary>
-    public bool StartupDisabledByIncidents { get; private set; }
+    public bool StartupDisabledByIncidents => _incidents >= MaxIncidents;
 
     /// <summary>Perfil del marcador pendiente, si lo hay.</summary>
     public string? BlockedProfileId { get; private set; }
@@ -78,7 +83,7 @@ public sealed class GpuStartupGuard : IDisposable
 
     public event Action? StateChanged = delegate { };
 
-    /// <summary>Lee el marcador pendiente si existe.</summary>
+    /// <summary>Lee el marcador pendiente si existe y rellena las propiedades Blocked*.</summary>
     public bool TryReadMarker(out StartupMarker? marker)
     {
         marker = null;
@@ -87,6 +92,13 @@ public sealed class GpuStartupGuard : IDisposable
             if (!File.Exists(_markerPath)) return false;
             var json = File.ReadAllText(_markerPath);
             marker = JsonSerializer.Deserialize<StartupMarker>(json, JsonOptions);
+            if (marker is not null)
+            {
+                BlockedProfileId = marker.ProfileId;
+                BlockedGpuId = marker.GpuId;
+                BlockedDriverVersion = marker.DriverVersion;
+                BlockedSince = marker.TimestampUtc;
+            }
             return marker is not null;
         }
         catch { return false; }
@@ -137,7 +149,7 @@ public sealed class GpuStartupGuard : IDisposable
         BlockedSince = null;
         BlockedGpuId = null;
         BlockedDriverVersion = null;
-        Incidents = 0; // El perfil superó la ventana de estabilidad: queda validado.
+        _incidents = 0; // El perfil superó la ventana de estabilidad: queda validado.
 
         StateChanged?.Invoke();
     }
@@ -149,17 +161,16 @@ public sealed class GpuStartupGuard : IDisposable
     /// </summary>
     public void RecordIncident()
     {
-        Incidents++;
+        _incidents = ReadIncidentsFromDisk() + 1;
         try
         {
             Directory.CreateDirectory(_directory);
-            File.WriteAllText(_incidentsPath, Incidents.ToString());
+            File.WriteAllText(_incidentsPath, _incidents.ToString());
         }
         catch { }
 
-        if (Incidents >= MaxIncidents)
+        if (_incidents >= MaxIncidents)
         {
-            StartupDisabledByIncidents = true;
             StateChanged?.Invoke();
         }
     }
@@ -179,7 +190,7 @@ public sealed class GpuStartupGuard : IDisposable
         BlockedSince = null;
         BlockedGpuId = null;
         BlockedDriverVersion = null;
-        Incidents = 0;
+        _incidents = 0;
 
         StateChanged?.Invoke();
     }
@@ -206,8 +217,7 @@ public sealed class GpuStartupGuard : IDisposable
     /// <summary>Reinicia el contador de incidencias (por ejemplo, tras una revalidación manual).</summary>
     public void ResetIncidents()
     {
-        Incidents = 0;
-        StartupDisabledByIncidents = false;
+        _incidents = 0;
         try
         {
             if (File.Exists(_incidentsPath)) File.Delete(_incidentsPath);
@@ -216,14 +226,15 @@ public sealed class GpuStartupGuard : IDisposable
         StateChanged?.Invoke();
     }
 
-    private void LoadIncidents()
+    private int ReadIncidentsFromDisk()
     {
         try
         {
             if (File.Exists(_incidentsPath) && int.TryParse(File.ReadAllText(_incidentsPath), out var incidents))
-                Incidents = Math.Clamp(incidents, 0, MaxIncidents);
+                return Math.Clamp(incidents, 0, MaxIncidents);
         }
         catch { }
+        return 0;
     }
 
     private void WriteMarkerAtomic(StartupMarker marker)
