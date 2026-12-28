@@ -677,9 +677,10 @@ static void TestGpuLegacyGenerationCompatibility()
 
 /// <summary>
 /// La gráfica del ventilador dibuja FanCurvePolicy.EffectiveCurve, que debe reproducir
-/// exactamente las decisiones de GpuControlService.ApplyFanCurve: mínimo del 30 % desde
-/// 55 °C evaluado por temperatura, 100 % forzado desde 83 °C y detención de la curva a
-/// partir de 90 °C. También verifica la extensión de la curva a los bordes del gráfico.
+/// Comportamiento efectivo en temperaturas enteras, idéntico al que aplica
+/// GpuControlService.ApplyFanCurve: curva del usuario tal cual (sin mínimo global desde
+/// 55 °C), 100 % forzado desde 83 °C y detención de la curva a partir de 90 °C. También
+/// verifica la extensión de la curva a los bordes del gráfico.
 /// </summary>
 static void TestFanCurveEffectiveBehavior()
 {
@@ -690,7 +691,7 @@ static void TestFanCurveEffectiveBehavior()
         new(95, 30)
     };
 
-    var effective = FanCurvePolicy.EffectiveCurve(points, floorEnabled: true, minimumPercent: 0, minTempC: 30);
+    var effective = FanCurvePolicy.EffectiveCurve(points, 0, 30);
     Assert(effective.Count == FanCurvePolicy.ThermalEmergencyC - 30,
         "La curva efectiva se muestrea desde 30 °C hasta justo antes de la parada de emergencia");
     Assert(effective[^1].TemperatureC == FanCurvePolicy.ThermalEmergencyC - 1,
@@ -699,24 +700,18 @@ static void TestFanCurveEffectiveBehavior()
         "Por debajo del primer punto se mantiene su valor (acotado, como en el controlador)");
     Assert(effective.First(p => p.TemperatureC == 54).FanPercent == 14,
         "Antes de 55 °C la gráfica interpola la curva del usuario sin mínimo");
-    Assert(effective.First(p => p.TemperatureC == 55).FanPercent == FanCurvePolicy.FloorPercent,
-        "Desde 55 °C el mínimo del 30 % se ve en la gráfica (se evalúa por temperatura)");
-    Assert(effective.First(p => p.TemperatureC == 82).FanPercent == FanCurvePolicy.FloorPercent,
-        "Entre 60 y 83 °C la interpolación sigue acotada por el mínimo");
+    Assert(effective.First(p => p.TemperatureC == 55).FanPercent == 15,
+        "Desde 55 °C se muestra la interpolación real (15 %), no un mínimo forzado");
+    Assert(effective.First(p => p.TemperatureC == 82).FanPercent == 26,
+        "Entre 60 y 83 °C se muestra la interpolación real (26 %), sin mínimo");
     Assert(effective.First(p => p.TemperatureC == FanCurvePolicy.ThermalThrottleC).FanPercent == 100,
         "Desde 83 °C la gráfica muestra el 100 % forzado del controlador");
     Assert(effective.Where(p => p.TemperatureC >= FanCurvePolicy.ThermalThrottleC).All(p => p.FanPercent == 100),
         "Toda la franja de 83 °C a la parada se muestra al 100 %");
 
-    var noFloor = FanCurvePolicy.EffectiveCurve(points, floorEnabled: false, minimumPercent: 0, minTempC: 30);
-    Assert(noFloor.First(p => p.TemperatureC == 55).FanPercent == 15,
-        "Sin mínimo activo la gráfica muestra la interpolación real (15 % a 55 °C)");
-    Assert(noFloor.First(p => p.TemperatureC == FanCurvePolicy.ThermalThrottleC).FanPercent == 100,
-        "El 100 % forzado se aplica aunque el mínimo esté desactivado");
-
     // Un punto alto del usuario no debe mostrarse por encima del 100 % forzado.
     var highPoint = FanCurvePolicy.EffectiveCurve(
-        new List<GpuFanPoint> { new(80, 50) }, floorEnabled: false, minimumPercent: 0, minTempC: 30);
+        new List<GpuFanPoint> { new(80, 50) }, 0, 30);
     Assert(highPoint.First(p => p.TemperatureC == 82).FanPercent == 50,
         "Antes del techo se conserva el punto del usuario");
     Assert(highPoint.First(p => p.TemperatureC == FanCurvePolicy.ThermalThrottleC).FanPercent == 100,
@@ -724,7 +719,7 @@ static void TestFanCurveEffectiveBehavior()
 
     // El mínimo del controlador también acota la muestra (GPU sin parada en reposo).
     var minFan = FanCurvePolicy.EffectiveCurve(
-        new List<GpuFanPoint> { new(40, 0), new(90, 100) }, floorEnabled: false, minimumPercent: 30, minTempC: 30);
+        new List<GpuFanPoint> { new(40, 0), new(90, 100) }, 30, 30);
     Assert(minFan.First(p => p.TemperatureC == 40).FanPercent == 30,
         "El mínimo del controlador se aplica también a la muestra de la gráfica");
 
