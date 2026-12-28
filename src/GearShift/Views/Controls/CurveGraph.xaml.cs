@@ -51,6 +51,17 @@ public sealed partial class CurveGraph : UserControl
     private int _dragIndex = -1;
     private int _selectedIndex = -1;
 
+    // Pila de deshacer/rehacer: cada entrada es una captura profunda de los puntos.
+    private readonly List<List<GraphPoint>> _undoStack = new();
+    private readonly List<List<GraphPoint>> _redoStack = new();
+    private const int MaxUndo = 50;
+
+    /// <summary>Indica si hay al menos una operación deshacible.</summary>
+    public bool CanUndo => _undoStack.Count > 0;
+
+    /// <summary>Indica si hay al menos una operación rehacible.</summary>
+    public bool CanRedo => _redoStack.Count > 0;
+
     public double XMin { get; set; } = 0;
     public double XMax { get; set; } = 100;
     public double YMin { get; set; } = 0;
@@ -151,6 +162,12 @@ public sealed partial class CurveGraph : UserControl
     /// <summary>El usuario pidió aplicar la curva (Ctrl + Enter).</summary>
     public event EventHandler? ApplyRequested;
 
+    /// <summary>El usuario pidió deshacer la última modificación (Ctrl + Z).</summary>
+    public event EventHandler? UndoRequested;
+
+    /// <summary>El usuario pidió rehacer la última deshacer (Ctrl + Y).</summary>
+    public event EventHandler? RedoRequested;
+
     public CurveGraph() => InitializeComponent();
 
     public int SelectedIndex => _selectedIndex;
@@ -195,6 +212,7 @@ public sealed partial class CurveGraph : UserControl
     /// <summary>Cambia un punto desde un editor de texto y publica el cambio.</summary>
     public bool SetPointValue(object tag, double x, double y)
     {
+        PushUndoSnapshot();
         var index = _points.FindIndex(p => Equals(p.Tag, tag));
         if (index < 0) return false;
         _points[index].X = Math.Clamp(x, XMin, XMax);
@@ -213,6 +231,7 @@ public sealed partial class CurveGraph : UserControl
     /// </summary>
     public int SetPointAndFollowing(object tag, double y)
     {
+        PushUndoSnapshot();
         var start = _points.FindIndex(p => Equals(p.Tag, tag));
         if (start < 0) return 0;
 
@@ -239,6 +258,36 @@ public sealed partial class CurveGraph : UserControl
         if (_selectedIndex == index) return;
         _selectedIndex = index;
         Redraw();
+        SelectedPointChanged?.Invoke(this, SelectedPoint);
+    }
+
+    /// <summary>Captura una copia profunda de los puntos actuales para deshacer.</summary>
+    private List<GraphPoint> SnapshotPointsLocal()
+    {
+        return _points.Select(p => new GraphPoint(p.X, p.Y, p.Tag)).ToList();
+    }
+
+    /// <summary>
+    /// Guarda una captura en la pila de deshacer antes de modificar los puntos.
+    /// Se llama al inicio de cada operación que muta la curva.
+    /// </summary>
+    private void PushUndoSnapshot()
+    {
+        if (_dragIndex >= 0) return; // durante un arrastre no se crea nuevo paso
+        _undoStack.Add(SnapshotPointsLocal());
+        if (_undoStack.Count > MaxUndo) _undoStack.RemoveAt(0);
+        _redoStack.Clear();
+    }
+
+    /// <summary>Restaura una captura de puntos y notifica el cambio.</summary>
+    private void RestorePoints(List<GraphPoint> snapshot)
+    {
+        _points.Clear();
+        _points.AddRange(snapshot);
+        if (!LockX) _points.Sort((a, b) => a.X.CompareTo(b.X));
+        _selectedIndex = Math.Clamp(_selectedIndex, -1, _points.Count - 1);
+        Redraw();
+        PointsChanged?.Invoke(this, EventArgs.Empty);
         SelectedPointChanged?.Invoke(this, SelectedPoint);
     }
 
@@ -840,6 +889,7 @@ public sealed partial class CurveGraph : UserControl
                 if (_selectedIndex < 0 || _selectedIndex >= _points.Count) return;
                 var step = shift ? YStep * 10 : YStep;
                 var delta = e.Key == Key.Up ? step : -step;
+                PushUndoSnapshot();
                 var point = _points[_selectedIndex];
                 var newY = Math.Clamp(point.Y + delta, YMin, YMax);
                 // Mantener la separación mínima y la monotonía respecto a los vecinos.
@@ -864,6 +914,36 @@ public sealed partial class CurveGraph : UserControl
                 if (_dragIndex >= 0) FinishDrag(notify: false);
                 SelectPoint(-1);
                 HintText = "Arrastre un punto para moverlo";
+                e.Handled = true;
+                break;
+            case Key.Z when ctrl:
+                if (_undoStack.Count > 0)
+                {
+                    _redoStack.Add(SnapshotPointsLocal());
+                    var snapshot = _undoStack[^1];
+                    _undoStack.RemoveAt(_undoStack.Count - 1);
+                    RestorePoints(snapshot);
+                    HintText = "Deshacer";
+                }
+                else
+                {
+                    HintText = "No hay nada que deshacer";
+                }
+                e.Handled = true;
+                break;
+            case Key.Y when ctrl:
+                if (_redoStack.Count > 0)
+                {
+                    _undoStack.Add(SnapshotPointsLocal());
+                    var snapshot = _redoStack[^1];
+                    _redoStack.RemoveAt(_redoStack.Count - 1);
+                    RestorePoints(snapshot);
+                    HintText = "Rehacer";
+                }
+                else
+                {
+                    HintText = "No hay nada que rehacer";
+                }
                 e.Handled = true;
                 break;
             case Key.Enter:
@@ -928,6 +1008,8 @@ public sealed partial class CurveGraph : UserControl
         _dragIndex = -1;
         if (Surface.IsMouseCaptured) Surface.ReleaseMouseCapture();
 
+        PushUndoSnapshot();
+
         var selected = _points.Count > 0 && _selectedIndex >= 0 && _selectedIndex < _points.Count
             ? _points[_selectedIndex]
             : null;
@@ -949,6 +1031,7 @@ public sealed partial class CurveGraph : UserControl
         var index = FindHandle(e.GetPosition(Surface));
         if (index < 0) return;
         if (_dragIndex >= 0) FinishDrag(notify: false);
+        PushUndoSnapshot();
         _points.RemoveAt(index);
         if (_selectedIndex >= _points.Count) _selectedIndex = _points.Count - 1;
         e.Handled = true;
@@ -964,6 +1047,7 @@ public sealed partial class CurveGraph : UserControl
         if (FindHandle(mouse) >= 0) return;
         if (MaxPoints > 0 && _points.Count >= MaxPoints) return;
 
+        PushUndoSnapshot();
         var point = new GraphPoint(
             Math.Clamp(Math.Round(ToDataX(mouse.X)), XMin, XMax),
             Math.Clamp(Math.Round(ToDataY(mouse.Y)), YMin, YMax));
