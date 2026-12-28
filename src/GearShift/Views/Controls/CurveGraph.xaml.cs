@@ -686,21 +686,77 @@ public sealed partial class CurveGraph : UserControl
         var x = Math.Clamp(ToDataX(mouse.X), XMin, XMax);
         var y = Math.Clamp(ToDataY(mouse.Y), YMin, YMax);
 
-        if (LockX)
+        var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        var ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+
+        if (shift)
         {
-            x = _points[_dragIndex].X;
+            // Shift + arrastre: desplazar toda la curva por el mismo delta Y.
+            var dragged = _points[_dragIndex];
+            var prevY = dragged.Y;
+            dragged.Y = y;
+            var delta = dragged.Y - prevY;
+
+            for (var i = 0; i < _points.Count; i++)
+            {
+                if (i == _dragIndex) continue;
+                var p = _points[i];
+                p.Y = Math.Clamp(p.Y + delta, YMin, YMax);
+            }
+        }
+        else if (ctrl)
+        {
+            // Ctrl + arrastre: inclinar la curva alrededor de un extremo fijo.
+            // El extremo más cercano al índice arrastrado se mantiene fijo.
+            var fixedEnd = _dragIndex < _points.Count / 2 ? 0 : _points.Count - 1;
+            var fixedPoint = _points[fixedEnd];
+            var dragged = _points[_dragIndex];
+
+            // Arrastrar solo en Y: la X del punto arrastrado se mantiene (salvo LockX).
+            if (!LockX)
+            {
+                var lower = _dragIndex > 0 ? _points[_dragIndex - 1].X + 1 : XMin;
+                var upper = _dragIndex < _points.Count - 1 ? _points[_dragIndex + 1].X - 1 : XMax;
+                if (upper <= lower) upper = lower;
+                x = Math.Clamp(x, lower, upper);
+                dragged.X = x;
+            }
+
+            dragged.Y = y;
+
+            // Interpolar los puntos entre el extremo fijo y el arrastrado.
+            var start = Math.Min(fixedEnd, _dragIndex);
+            var end = Math.Max(fixedEnd, _dragIndex);
+            for (var i = start + 1; i < end; i++)
+            {
+                var t = (double)(i - start) / (end - start);
+                _points[i].Y = fixedPoint.Y + (dragged.Y - fixedPoint.Y) * t;
+            }
         }
         else
         {
-            var lower = _dragIndex > 0 ? _points[_dragIndex - 1].X + 1 : XMin;
-            var upper = _dragIndex < _points.Count - 1 ? _points[_dragIndex + 1].X - 1 : XMax;
-            if (upper <= lower) upper = lower;
-            x = Math.Clamp(x, lower, upper);
+            if (LockX)
+            {
+                x = _points[_dragIndex].X;
+            }
+            else
+            {
+                var lower = _dragIndex > 0 ? _points[_dragIndex - 1].X + 1 : XMin;
+                var upper = _dragIndex < _points.Count - 1 ? _points[_dragIndex + 1].X - 1 : XMax;
+                if (upper <= lower) upper = lower;
+                x = Math.Clamp(x, lower, upper);
+            }
+
+            var point = _points[_dragIndex];
+            point.X = x;
+            point.Y = y;
         }
 
-        var point = _points[_dragIndex];
-        point.X = x;
-        point.Y = y;
+        // Mantener monotonía Y (el ventilador no baja al subir la temperatura;
+        // la curva V/F también es monótona).
+        for (var i = 1; i < _points.Count; i++)
+            if (_points[i].Y < _points[i - 1].Y) _points[i].Y = _points[i - 1].Y;
+
         UpdateCurveGeometry();
     }
 
