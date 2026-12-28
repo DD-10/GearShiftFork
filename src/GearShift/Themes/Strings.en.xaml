@@ -239,10 +239,13 @@
     <sys:String x:Key="Str_Gpu_009">CONTROL</sys:String>
     <sys:String x:Key="Str_Gpu_010">GPU profiles</sys:String>
     <sys:String x:Key="Str_Gpu_011">Saves the fan curve and clocks together so you can switch settings in one click. The engine re-applies the settings when Windows starts.</sys:String>
-    <sys:String x:Key="Str_Gpu_012">No saved profiles</sys:String>
     <sys:String x:Key="Str_Gpu_013">Apply profile</sys:String>
     <sys:String x:Key="Str_Gpu_014">New profile name</sys:String>
     <sys:String x:Key="Str_Gpu_015">Profile name, e.g. “Silent”</sys:String>
+    <sys:String x:Key="Str_Gpu_135">Apply at startup</sys:String>
+    <sys:String x:Key="Str_Gpu_136">Applies this profile's fan curve, clocks, and voltage when Windows starts. The engine writes a marker before applying and clears it only after a 120 s stability window without incidents; after a crash or unexpected shutdown it stays disabled until you re-select and validate the profile.</sys:String>
+    <sys:String x:Key="Str_Gpu_138">Profile to apply at startup</sys:String>
+    <sys:String x:Key="Str_Gpu_140">No profile</sys:String>
     <sys:String x:Key="Str_Gpu_016">Fan curve</sys:String>
     <sys:String x:Key="Str_Gpu_017">Software thermal control · 6 fixed points</sys:String>
     <sys:String x:Key="Str_Gpu_018">Auto</sys:String>
@@ -660,8 +663,6 @@
     <sys:String x:Key="Str_MainWindow_022">Restore</sys:String>
     <sys:String x:Key="Str_Theme_FanToggleTip">Blue: automatic · Accent: manual</sys:String>
     <sys:String x:Key="Str_Theme_ClearSearchTip">Clear search (Esc)</sys:String>
-    <sys:String x:Key="Str_Settings_GpuApplyOnStartup">Apply NVIDIA GPU customization when the engine starts</sys:String>
-    <sys:String x:Key="Str_Settings_GpuApplyOnStartupTip">When disabled, the background engine does not reapply saved curves, clocks, or voltage at startup. Takes effect the next time the engine starts; you can still apply settings manually from the GPU page.</sys:String>
     <sys:String x:Key="Str_ControlCenter_058">Game engine</sys:String>
     <sys:String x:Key="Str_ControlCenter_059">Game-session memory guard</sys:String>
     <sys:String x:Key="Str_ControlCenter_060">Restore suspended apps</sys:String>

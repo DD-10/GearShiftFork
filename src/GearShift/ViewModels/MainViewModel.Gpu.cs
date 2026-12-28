@@ -578,7 +578,66 @@ public sealed partial class MainViewModel
         Settings.GpuProfiles = GpuProfiles.ToList();
         _settingsService.ScheduleSave();
         OnPropertyChanged(nameof(HasGpuProfiles));
+        OnPropertyChanged(nameof(GpuStartupStatusText));
     }
+
+    private readonly GpuStartupGuard _gpuStartupGuard = new(AppDataPaths.SharedDirectory);
+
+    /// <summary>Identificador del perfil que se aplicará al iniciar Windows (vacío = ninguno).</summary>
+    public string GpuStartupSelectedProfileId
+    {
+        get => Settings.GpuStartupProfileId ?? "";
+        set
+        {
+            var normalized = string.IsNullOrEmpty(value) ? null : value;
+            if (string.Equals(Settings.GpuStartupProfileId, normalized, StringComparison.Ordinal)) return;
+            Settings.GpuStartupProfileId = normalized;
+            _settingsService.ScheduleSave();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(GpuStartupSelectedProfileName));
+            OnPropertyChanged(nameof(GpuStartupStatusText));
+        }
+    }
+
+    /// <summary>Nombre del perfil seleccionado para el arranque, para mostrarlo en la interfaz.</summary>
+    public string GpuStartupSelectedProfileName
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(Settings.GpuStartupProfileId)) return L.Tr("Sin perfil");
+            return GpuProfiles.FirstOrDefault(p => p.Id == Settings.GpuStartupProfileId)?.Name ?? L.Tr("(desconocido)");
+        }
+    }
+
+    /// <summary>Estado del arranque automático de GPU: listo, desactivado tras un cierre inesperado, etc.</summary>
+    public string GpuStartupStatusText
+    {
+        get
+        {
+            if (_gpuStartupGuard.IsSafeMode)
+                return L.Tr("Modo seguro: GearShift no escribe en la GPU esta sesión.");
+            if (_gpuStartupGuard.IsBlocked)
+            {
+                var name = _gpuStartupGuard.BlockedProfileId is { } id
+                    && GpuProfiles.FirstOrDefault(p => p.Id == id) is { } p
+                    ? p.Name : _gpuStartupGuard.BlockedProfileId ?? "";
+                return L.Tr("Desactivado tras un cierre inesperado: el perfil \"{0}\" no se aplicará al arrancar. Vuelve a seleccionarlo y aplícalo para validarlo.", name);
+            }
+            if (_gpuStartupGuard.StartupDisabledByIncidents)
+                return L.Tr("Desactivado por inestabilidad del controlador (dos incidencias). Vuelve a validar el perfil.");
+            if (!GpuApplyOnStartup)
+                return L.Tr("Desactivado: la personalización de GPU no se aplica al arrancar.");
+            if (string.IsNullOrEmpty(Settings.GpuStartupProfileId))
+                return L.Tr("Sin perfil seleccionado: elige el perfil que se aplicará al arrancar.");
+            return L.Tr("Listo: se aplicará el perfil \"{0}\" al arrancar.", GpuStartupSelectedProfileName);
+        }
+    }
+
+    /// <summary>Marca de agua mostrada cuando no hay perfil seleccionado para el arranque.</summary>
+    public string GpuStartupNoProfileText => L.Tr("Sin perfil");
+
+    /// <summary>Notifica que el estado de arranque puede haber cambiado (se llama desde la UI al cargar la página).</summary>
+    public void RefreshGpuStartupStatus() => OnPropertyChanged(nameof(GpuStartupStatusText));
 
     /// <summary>
     /// Carga un perfil en el editor y lo aplica con las mismas rutinas que los botones de

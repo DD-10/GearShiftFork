@@ -111,6 +111,7 @@ public partial class GpuView : UserControl, IPageActions
         SyncFanGraph();
         SyncVfGraph();
         RecordTelemetry();
+        Vm?.RefreshGpuStartupStatus();
     }
 
     private void Vm_PropertyChanged(object? sender, PropertyChangedEventArgs e)

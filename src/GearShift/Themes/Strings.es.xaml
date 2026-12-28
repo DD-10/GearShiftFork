@@ -239,10 +239,13 @@
     <sys:String x:Key="Str_Gpu_009">CONTROL</sys:String>
     <sys:String x:Key="Str_Gpu_010">Perfiles de GPU</sys:String>
     <sys:String x:Key="Str_Gpu_011">Guarda la curva del ventilador y los relojes juntos para cambiar de ajuste con un clic. El motor vuelve a aplicar los ajustes al iniciar Windows.</sys:String>
-    <sys:String x:Key="Str_Gpu_012">Sin perfiles guardados</sys:String>
     <sys:String x:Key="Str_Gpu_013">Aplicar perfil</sys:String>
     <sys:String x:Key="Str_Gpu_014">Nombre del nuevo perfil</sys:String>
     <sys:String x:Key="Str_Gpu_015">Nombre del perfil, p. ej. «Silencioso»</sys:String>
+    <sys:String x:Key="Str_Gpu_135">Aplicar al iniciar</sys:String>
+    <sys:String x:Key="Str_Gpu_136">Aplica la curva del ventilador, los relojes y el voltaje de este perfil al iniciar Windows. El motor escribe un marcador antes de aplicar y lo limpia solo tras una ventana de estabilidad de 120 s sin incidentes; tras un cierre inesperado o bloqueo, se mantiene desactivado hasta que vuelvas a seleccionar y validar el perfil.</sys:String>
+    <sys:String x:Key="Str_Gpu_138">Perfil que se aplicará al iniciar</sys:String>
+    <sys:String x:Key="Str_Gpu_140">Sin perfil</sys:String>
     <sys:String x:Key="Str_Gpu_016">Curva de ventilador</sys:String>
     <sys:String x:Key="Str_Gpu_017">Control térmico por software · 6 puntos fijos</sys:String>
     <sys:String x:Key="Str_Gpu_018">Auto</sys:String>
@@ -660,8 +663,6 @@
     <sys:String x:Key="Str_MainWindow_022">Restaurar</sys:String>
     <sys:String x:Key="Str_Theme_FanToggleTip">Azul: automático · Acento: manual</sys:String>
     <sys:String x:Key="Str_Theme_ClearSearchTip">Limpiar búsqueda (Esc)</sys:String>
-    <sys:String x:Key="Str_Settings_GpuApplyOnStartup">Aplicar personalización de GPU NVIDIA al iniciar el motor</sys:String>
-    <sys:String x:Key="Str_Settings_GpuApplyOnStartupTip">Si está desactivado, el motor en segundo plano no reaplica curvas, relojes ni voltaje guardados al arrancar. Se aplica al próximo arranque del motor; puedes seguir aplicando ajustes manualmente desde la página GPU.</sys:String>
     <sys:String x:Key="Str_ControlCenter_058">Motor de juego</sys:String>
     <sys:String x:Key="Str_ControlCenter_059">Guarda de memoria por sesión de juego</sys:String>
     <sys:String x:Key="Str_ControlCenter_060">Restaurar apps suspendidas</sys:String>

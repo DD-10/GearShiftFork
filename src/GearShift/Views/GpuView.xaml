@@ -235,6 +235,50 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Arranque automático de GPU: qué perfil se aplica al iniciar Windows. -->
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource Str_Gpu_135}" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="{DynamicResource Str_Gpu_136}"
+                                   Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                        <CheckBox Content="{DynamicResource Str_Gpu_135}"
+                                  IsChecked="{Binding GpuApplyOnStartup, Mode=TwoWay}"
+                                  Margin="0,11,0,0"
+                                  ToolTip="{DynamicResource Str_Gpu_136}"
+                                  AutomationProperties.Name="{DynamicResource Str_Gpu_135}"/>
+                        <Grid Margin="0,11,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid>
+                                <ComboBox ItemsSource="{Binding GpuProfiles}"
+                                          SelectedValue="{Binding GpuStartupSelectedProfileId, Mode=TwoWay}"
+                                          SelectedValuePath="Id" DisplayMemberPath="Name"
+                                          MinHeight="34" VerticalContentAlignment="Center"
+                                          IsEnabled="{Binding GpuApplyOnStartup}"
+                                          AutomationProperties.Name="{DynamicResource Str_Gpu_138}"/>
+                                <TextBlock Text="{DynamicResource Str_Gpu_140}" Margin="13,0,0,0" VerticalAlignment="Center"
+                                           IsHitTestVisible="False" Foreground="{DynamicResource MutedBrush}"
+                                           FontSize="12.5" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding GpuStartupSelectedProfileId}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                        </Grid>
+                        <TextBlock Text="{Binding GpuStartupStatusText}" Style="{StaticResource MutedText}"
+                                   FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
                 <!-- Perfiles: guardan la curva y los relojes juntos para cambiar de ajuste con un clic. -->
                 <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                     <StackPanel>
