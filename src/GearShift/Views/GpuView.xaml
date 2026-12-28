@@ -607,15 +607,7 @@
                                         Visibility="{Binding GpuVfCurveVisible}">
                                     <StackPanel>
                                         <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
                                             <TextBlock Text="{DynamicResource Str_Gpu_036}" Style="{StaticResource SectionTitle}" FontSize="15"/>
-                                            <Button Grid.Column="1" x:Name="VfAutoPointsButton" Content="{DynamicResource Str_Gpu_154}"
-                                                    Click="ResetVfPoints_Click" Style="{StaticResource GpuChipButton}"
-                                                    Padding="10,5" ToolTip="{DynamicResource Str_Gpu_155}"
-                                                    AutomationProperties.Name="{DynamicResource Str_Gpu_154}"/>
                                         </Grid>
 
                                         <Grid Margin="0,10,0,4">

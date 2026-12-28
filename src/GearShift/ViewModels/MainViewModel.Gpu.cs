@@ -1343,13 +1343,15 @@ public sealed partial class MainViewModel
                 return false;
             }
 
-            // Keep V/F enabled (manual mode) but restore factory curve by clearing targets/deltas
+            // Keep V/F enabled (manual mode) but restore factory curve by clearing targets/deltas.
+            // Reset también borra el desplazamiento de memoria: es el único control de reset de la curva V/F.
             Settings.GpuVfApplied = false;
             Settings.GpuVfTargets = new Dictionary<int, int>();
             Settings.GpuVfDeltas = new Dictionary<int, int>();
             Settings.GpuVfManualEdited = false;
             GpuVfMaxVoltageMv = 0;
             GpuVfFrequencyOffsetMhz = 0;
+            GpuMemoryOffsetMhz = 0;
             _settingsService.ScheduleSave();
 
             var (read, curve) = await WaitWithTimeout(Task.Run(ReadGpuVfCurve), GpuReadTimeoutMs);

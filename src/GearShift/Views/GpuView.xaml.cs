@@ -638,38 +638,6 @@ public partial class GpuView : UserControl, IPageActions
         if (index >= 0) VfGraph.SelectPointByTag(index);
     }
 
-    private void ResetVfPoints_Click(object sender, RoutedEventArgs e)
-    {
-        if (Vm is null || Vm.GpuVfPoints.Count < 2) return;
-        var points = GpuVfCurveMath.CreateGridPoints(Vm.GpuVfPoints,
-            GpuVfCurveMath.GridStartVoltageMv, GpuVfCurveMath.GridStepMv);
-        ReplaceVfControlPoints(points, markManual: false);
-    }
-
-    private void ReplaceVfControlPoints(
-        IEnumerable<GpuVfControlPoint> points,
-        bool markManual)
-    {
-        if (Vm is null) return;
-        _syncingVfPoint = true;
-        try
-        {
-            _vfControlPoints.Clear();
-            foreach (var point in points.OrderBy(p => p.VoltageMv)) _vfControlPoints.Add(point);
-            _manualVfOverride = markManual;
-            Vm.SetGpuVfManualEdited(markManual);
-            Vm.SetGpuVfControlPoints(_vfControlPoints);
-            HookVfPointNotifications();
-            VfPointEditor.ItemsSource = _vfControlPoints;
-            UpdateVfMaxVoltageSelector();
-            UpdateVfLimitState();
-            RedrawVfGraph();
-            UpdateControlStates();
-            UpdateVfStatusText();
-        }
-        finally { _syncingVfPoint = false; }
-    }
-
     /// <summary>Rellena la lista de límite de voltaje con los voltajes reales de la rejilla.</summary>
     private void UpdateVfMaxVoltageSelector()
     {
@@ -796,7 +764,6 @@ public partial class GpuView : UserControl, IPageActions
 
         VfMaxVoltageToggle.IsEnabled = editable && !busy;
         VfMaxVoltageCombo.IsEnabled = editable && !busy;
-        VfAutoPointsButton.IsEnabled = editable && !busy;
         VfFrequencySlider.IsEnabled = editable && !busy;
         VfFrequencyBox.IsEnabled = editable && !busy;
         VfApplyButton.IsEnabled = editable && !busy;
@@ -859,7 +826,7 @@ public partial class GpuView : UserControl, IPageActions
     {
         if (Vm is not { IsBusy: false } vm) return;
         var confirm = ThemedMessageBox.Show(
-            L.Tr("¿Restaurar la curva V/F a valores de fábrica? El ventilador y los relojes no se modificarán."),
+            L.Tr("¿Resetear la curva V/F a valores de fábrica y borrar el desplazamiento de memoria? El ventilador y los relojes no se modificarán."),
             "GearShift", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
         if (await vm.RevertGpuVfCurveAsync()) SyncVfGraph();

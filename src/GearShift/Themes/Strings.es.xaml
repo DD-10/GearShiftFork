@@ -722,14 +722,12 @@
     <sys:String x:Key="Str_GameEngine_052">Predeterminado del driver</sys:String>
     <sys:String x:Key="Str_GameEngine_053">10 GB</sys:String>
     <sys:String x:Key="Str_GameEngine_054">Ilimitada</sys:String>
-    <sys:String x:Key="Str_Gpu_143">Restaurar curva de fábrica</sys:String>
-    <sys:String x:Key="Str_Gpu_144">Restaura la curva V/F a sus valores de fábrica (voltaje/frecuencia). El modo manual permanece activado.</sys:String>
+    <sys:String x:Key="Str_Gpu_143">Reset</sys:String>
+    <sys:String x:Key="Str_Gpu_144">Restaura la curva V/F a sus valores de fábrica y borra el desplazamiento de memoria. El modo manual permanece activado.</sys:String>
     <sys:String x:Key="Str_Gpu_150">Base</sys:String>
     <sys:String x:Key="Str_Gpu_151">Frecuencia de fábrica para este voltaje.</sys:String>
     <sys:String x:Key="Str_Gpu_152">Curva de fábrica</sys:String>
     <sys:String x:Key="Str_Gpu_153">Tu curva (aplicada)</sys:String>
-    <sys:String x:Key="Str_Gpu_154">Reiniciar puntos</sys:String>
-    <sys:String x:Key="Str_Gpu_155">Descarta los ajustes por punto y vuelve a la curva de fábrica; conserva el desplazamiento global y el límite de voltaje.</sys:String>
     <sys:String x:Key="Str_Gpu_156">VOLTAJE DEL RIEL</sys:String>
     <sys:String x:Key="Str_Gpu_157">Desplazamiento del riel de voltaje (mV). Es independiente de la curva V/F; para undervolt de la curva usa «Limitar voltaje de la curva».</sys:String>
     <sys:String x:Key="Str_Gpu_158">El overclock de VRAM es independiente de la curva V/F y de los relojes del núcleo. Aplica solo el desplazamiento de memoria.</sys:String>
