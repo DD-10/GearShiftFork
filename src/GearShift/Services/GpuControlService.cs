@@ -831,10 +831,6 @@ public sealed class GpuControlService : IDisposable
         if (!TryEnter()) return GpuControlResult.Fail(_faultMessage);
         try
         {
-            var coreKhz = Math.Clamp(settings.CoreOffsetMhz, CoreOffsetMinMhz, CoreOffsetMaxMhz) * 1000;
-            var memoryKhz = Math.Clamp(settings.MemoryOffsetMhz, MemoryOffsetMinMhz, MemoryOffsetMaxMhz) * 1000;
-            var voltageUv = Math.Clamp(settings.VoltageOffsetMv, VoltageOffsetMinMv, VoltageOffsetMaxMv) * 1000;
-
             if (!IsAdministrator())
             {
                 var message = L.Tr("Se necesitan permisos de administrador para modificar relojes y voltaje. Cierra GearShift y vuelve a abrirlo con «Ejecutar como administrador».");
@@ -845,6 +841,40 @@ public sealed class GpuControlService : IDisposable
             var getStatus = NvApi.GetPstates20(_gpu, out var info);
             if (getStatus != NvApi.Ok)
                 return GpuControlResult.Fail(L.Tr("No se pudieron leer los Pstates20 ({0}).", NvApi.StatusText(getStatus)));
+
+            // Validar contra los límites reportados por el controlador antes de escribir.
+            var driverLimits = GetDriverClockLimits(info);
+            var useDriverLimits = driverLimits is { };
+            var limits = driverLimits ?? (CoreOffsetMinMhz * 1000, CoreOffsetMaxMhz * 1000, MemoryOffsetMinMhz * 1000, MemoryOffsetMaxMhz * 1000);
+            var (minCoreKhz, maxCoreKhz, minMemoryKhz, maxMemoryKhz) = limits;
+
+            var requestedCoreKhz = settings.CoreOffsetMhz * 1000;
+            var requestedMemoryKhz = settings.MemoryOffsetMhz * 1000;
+            var clampedToDriver = false;
+
+            if (requestedCoreKhz < minCoreKhz || requestedCoreKhz > maxCoreKhz)
+            {
+                requestedCoreKhz = Math.Clamp(requestedCoreKhz, minCoreKhz, maxCoreKhz);
+                clampedToDriver = true;
+            }
+            if (requestedMemoryKhz < minMemoryKhz || requestedMemoryKhz > maxMemoryKhz)
+            {
+                requestedMemoryKhz = Math.Clamp(requestedMemoryKhz, minMemoryKhz, maxMemoryKhz);
+                clampedToDriver = true;
+            }
+
+            // Aplicar los valores validados (clamped si fuera necesario).
+            var coreKhz = requestedCoreKhz;
+            var memoryKhz = requestedMemoryKhz;
+            var voltageUv = Math.Clamp(settings.VoltageOffsetMv, VoltageOffsetMinMv, VoltageOffsetMaxMv) * 1000;
+
+            if (clampedToDriver)
+            {
+                var msg = L.Tr("Un desplazamiento se ajustó a los límites del controlador: núcleo {0} kHz [{1},{2}], memoria {3} kHz [{4},{5}].",
+                    coreKhz, minCoreKhz, maxCoreKhz, memoryKhz, minMemoryKhz, maxMemoryKhz);
+                SetStatus(msg);
+                RaiseLog(GpuLogLevel.Warning, L.Tr("[GPU] {0}", msg));
+            }
 
             var railMask = ProbeVoltageRailMask();
             var hasVoltageRail = railMask != 0;
@@ -962,6 +992,40 @@ public sealed class GpuControlService : IDisposable
             else if (clock.DomainId is ClockDomainMemory or ClockDomainMemoryLegacy)
                 memoryKhz = clock.FrequencyDelta.Value;
         }
+    }
+
+    /// <summary>
+    /// Lee los límites de desplazamiento reportados por el controlador (en kHz) para los
+    /// dominios de núcleo y memoria desde Pstates20. Devuelve null si el controlador no
+    /// expone límites para algún dominio.
+    /// </summary>
+    private (int MinCoreKhz, int MaxCoreKhz, int MinMemoryKhz, int MaxMemoryKhz)? GetDriverClockLimits(NvApi.PstatesInfo info)
+    {
+        if (info.Pstates.Length == 0) return null;
+        var state = info.Pstates[0];
+
+        int? minCore = null, maxCore = null, minMemory = null, maxMemory = null;
+
+        for (var c = 0; c < state.Clocks.Length && c < info.ClockCount; c++)
+        {
+            var clock = state.Clocks[c];
+            var delta = clock.FrequencyDelta;
+            if (clock.DomainId == ClockDomainGraphics)
+            {
+                minCore = delta.Min;
+                maxCore = delta.Max;
+            }
+            else if (clock.DomainId is ClockDomainMemory or ClockDomainMemoryLegacy)
+            {
+                minMemory = delta.Min;
+                maxMemory = delta.Max;
+            }
+        }
+
+        if (minCore is null || maxCore is null || minMemory is null || maxMemory is null)
+            return null;
+
+        return (minCore.Value, maxCore.Value, minMemory.Value, maxMemory.Value);
     }
 
     private static int FirstRailSlot(uint mask)
