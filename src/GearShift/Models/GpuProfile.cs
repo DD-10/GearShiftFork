@@ -7,8 +7,23 @@ namespace GearShift.Models;
 /// <summary>Conjunto de ajustes de GPU que el usuario guarda con un nombre y aplica con un clic.</summary>
 public sealed class GpuProfile : INotifyPropertyChanged
 {
+    private string _name = "";
+
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Name { get; set; } = "";
+
+    /// <summary>Nombre del perfil. Notifica al cambiar para que el desplegable lo muestre al instante.</summary>
+    public string Name
+    {
+        get => _name;
+        set
+        {
+            if (_name == value) return;
+            _name = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DetailText)));
+        }
+    }
+
     public bool FanCurveEnabled { get; set; }
     public List<GpuFanPoint> FanPoints { get; set; } = new();
     public int CoreOffsetMhz { get; set; }
