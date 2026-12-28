@@ -92,6 +92,15 @@ public sealed class AppSettings
     /// </summary>
     public bool GpuApplyOnStartup { get; set; } = true;
 
+    /// <summary>Identificador del perfil que el motor aplicará al arrancar cuando GpuApplyOnStartup esté activo.</summary>
+    public string? GpuStartupProfileId { get; set; }
+
+    /// <summary>Identificador de la GPU con la que se validó el perfil de arranque; si cambia, hay que revalidar.</summary>
+    public string? GpuStartupGpuId { get; set; }
+
+    /// <summary>Versión del controlador con la que se validó el perfil de arranque; si cambia, hay que revalidar.</summary>
+    public string? GpuStartupDriverVersion { get; set; }
+
     /// <summary>Adaptador NVAPI cuyas confirmaciones persistentes debe mantener el motor.</summary>
     public int GpuSelectedIndex { get; set; }
 

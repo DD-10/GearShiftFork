@@ -7,6 +7,7 @@ namespace GearShift.Models;
 /// <summary>Conjunto de ajustes de GPU que el usuario guarda con un nombre y aplica con un clic.</summary>
 public sealed class GpuProfile : INotifyPropertyChanged
 {
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Name { get; set; } = "";
     public bool FanCurveEnabled { get; set; }
     public List<GpuFanPoint> FanPoints { get; set; } = new();
@@ -16,6 +17,7 @@ public sealed class GpuProfile : INotifyPropertyChanged
 
     public GpuProfile()
     {
+        if (string.IsNullOrEmpty(Id)) Id = Guid.NewGuid().ToString("N");
         LocalizationService.LanguageChanged += (_, _) =>
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DetailText)));
     }

@@ -50,6 +50,11 @@ public sealed class EngineService : IDisposable
     private bool _gpuStartupAllowed;
     private bool _gpuStartupSkippedLogged;
     private long _gpuSkippedFanToken;
+    private readonly GpuStartupGuard _gpuStartupGuard;
+    private bool _gpuStartupSafetyChecked;
+    private bool _gpuStartupSafeMode;
+    private bool _gpuStartupBlocked;
+    private bool _gpuLastFaulted;
     private bool _gpuFailureLogged;
     private bool _fanCurveActive;
     private bool _fanCurveSuspended;
@@ -69,6 +74,9 @@ public sealed class EngineService : IDisposable
         _cleaner = cleaner;
         _processes = processes;
         _gpu.Log += (_, message) => EngineLog.Write(message);
+        // Marcador de arranque, contador de incidencias y modo seguro: estado duradero
+        // compartido con la UI a través del directorio de datos de la aplicación.
+        _gpuStartupGuard = new GpuStartupGuard(AppDataPaths.SharedDirectory);
     }
 
     public bool Start()
@@ -360,6 +368,39 @@ public sealed class EngineService : IDisposable
                 _gpuStartupAllowed = settings.GpuApplyOnStartup;
                 _gpuSkippedFanToken = settings.GpuFanCurveToken;
             }
+
+            // ----- Seguridad de arranque de GPU -----
+            if (!_gpuStartupSafetyChecked)
+            {
+                _gpuStartupSafetyChecked = true;
+
+                // Modo seguro: no se escriben valores en la GPU esta sesión. La opción de
+                // arranque se respeta en el siguiente arranque normal.
+                if (_gpuStartupGuard.IsSafeMode)
+                {
+                    _gpuStartupSafeMode = true;
+                    EngineLog.Write("[GPU] Modo seguro detectado: se omiten las escrituras de GPU al arrancar.");
+                }
+
+                // Marcador pendiente: el arranque anterior no completó la ventana de
+                // estabilidad (fallo del motor o apagado inesperado). No se aplica nada;
+                // se desactiva el arranque automático y se avisa. El perfil se conserva
+                // para editarlo desde la interfaz.
+                if (_gpuStartupGuard.IsBlocked)
+                {
+                    _gpuStartupBlocked = true;
+                    _gpuStartupGuard.TryReadMarker(out var marker);
+                    settings.GpuApplyOnStartup = false;
+                    settings.GpuStartupProfileId = null;
+                    try { _settings.Save(); } catch { }
+                    EngineLog.Write("[GPU] Arranque automático de GPU desactivado: la aplicación previa del perfil \"" +
+                        (marker?.ProfileId ?? "(desconocido)") + "\" no completó la ventana de estabilidad (120 s).");
+                    _gpuStartupDone = true;
+                    return;
+                }
+            }
+            if (_gpuStartupSafeMode) return;
+
             if (!_gpuStartupAllowed)
             {
                 if (settings.GpuFanCurveToken != _gpuSkippedFanToken)
@@ -402,6 +443,44 @@ public sealed class EngineService : IDisposable
             {
                 _gpuFailureLogged = false;
                 EngineLog.Write("[GPU] NVAPI disponible: " + _gpu.Status);
+            }
+
+            // Revalida si cambió la GPU o el controlador: el perfil de arranque no se
+            // aplica a ciegas sobre un hardware distinto.
+            if (settings.GpuApplyOnStartup && !string.IsNullOrEmpty(settings.GpuStartupProfileId))
+            {
+                var snap = _gpu.GetSnapshot();
+                var changed = !string.Equals(snap.Name, settings.GpuStartupGpuId, StringComparison.Ordinal)
+                    || !string.Equals(snap.DriverVersion, settings.GpuStartupDriverVersion, StringComparison.Ordinal);
+                if (changed)
+                {
+                    settings.GpuApplyOnStartup = false;
+                    settings.GpuStartupProfileId = null;
+                    settings.GpuStartupGpuId = null;
+                    settings.GpuStartupDriverVersion = null;
+                    try { _settings.Save(); } catch { }
+                    EngineLog.Write("[GPU] Arranque automático de GPU desactivado: cambió la GPU o el controlador; revalide el perfil.");
+                }
+            }
+
+            // Incidencias del controlador (TDR/restablecimiento) mientras un perfil está
+            // activo. Tras dos incidencias se desactiva el arranque automático.
+            if (_gpu.IsFaulted && !_gpuLastFaulted)
+            {
+                _gpuLastFaulted = true;
+                _gpuStartupGuard.RecordIncident();
+                EngineLog.Write("[GPU] Incidencia de controlador detectada: " + _gpu.FaultMessage);
+            }
+            if (!_gpu.IsFaulted) _gpuLastFaulted = false;
+
+            if (_gpuStartupGuard.StartupDisabledByIncidents && settings.GpuApplyOnStartup)
+            {
+                settings.GpuApplyOnStartup = false;
+                settings.GpuStartupProfileId = null;
+                settings.GpuStartupGpuId = null;
+                settings.GpuStartupDriverVersion = null;
+                try { _settings.Save(); } catch { }
+                EngineLog.Write("[GPU] Arranque automático de GPU desactivado tras dos incidencias del controlador.");
             }
 
             if (_gpu.SelectedGpuIndex != settings.GpuSelectedIndex)
@@ -450,7 +529,32 @@ public sealed class EngineService : IDisposable
                     }
                 }
 
-                ApplyStartupGpu(settings);
+                // Aplicar al arranque: escribir el marcador de "aplicando en curso" antes de
+                // tocar la GPU. La ventana de estabilidad (120 s) lo limpia solo si no hay
+                // incidentes; si el motor falla o el equipo se apaga, el marcador persiste y
+                // el siguiente arranque se bloquea.
+                if (settings.GpuApplyOnStartup
+                    && !string.IsNullOrEmpty(settings.GpuStartupProfileId)
+                    && !_gpuStartupSafeMode
+                    && !_gpuStartupBlocked)
+                {
+                    var snap = _gpu.GetSnapshot();
+                    if (_gpuStartupGuard.BeginApply(settings.GpuStartupProfileId, snap.Name, snap.DriverVersion))
+                    {
+                        settings.GpuStartupGpuId = snap.Name;
+                        settings.GpuStartupDriverVersion = snap.DriverVersion;
+                        try { _settings.Save(); } catch { }
+                        ApplyStartupGpu(settings);
+                    }
+                    else
+                    {
+                        EngineLog.Write("[GPU] Arranque automático omitido: el perfil está bloqueado por una aplicación previa inestable.");
+                    }
+                }
+                else
+                {
+                    ApplyStartupGpu(settings);
+                }
             }
 
             MaintainFanCurve(settings);
@@ -688,6 +792,10 @@ public sealed class EngineService : IDisposable
         try { _gameSessions.Dispose(); } catch { }
         // La guarda de memoria reanuda las apps de fondo que haya suspendido.
         try { _gameMemoryGuard.RestoreAll(); } catch { }
+
+        // Parada limpia: el marcador de arranque ya no es necesario (no fue un cierre
+        // inesperado), así que el siguiente arranque no se bloquea por él.
+        try { _gpuStartupGuard.ClearMarker(); } catch { }
 
         // Al detenerse el motor el ventilador vuelve al automático.
         try { _gpu.Dispose(); } catch { }
