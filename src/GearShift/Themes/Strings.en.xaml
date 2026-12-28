@@ -724,14 +724,7 @@
     <sys:String x:Key="Str_GameEngine_054">Unlimited</sys:String>
     <sys:String x:Key="Str_Gpu_143">Reset</sys:String>
     <sys:String x:Key="Str_Gpu_144">Restores the V/F curve to factory defaults and clears the memory clock offset. Manual mode remains enabled.</sys:String>
-    <sys:String x:Key="Str_Gpu_150">Base</sys:String>
-    <sys:String x:Key="Str_Gpu_151">Factory frequency for this voltage.</sys:String>
-    <sys:String x:Key="Str_Gpu_152">Factory curve</sys:String>
-    <sys:String x:Key="Str_Gpu_153">Your curve (applied)</sys:String>
-    <sys:String x:Key="Str_Gpu_156">RAIL VOLTAGE</sys:String>
-    <sys:String x:Key="Str_Gpu_157">Voltage rail offset (mV). Independent of the V/F curve; to undervolt the curve use "Limit curve voltage".</sys:String>
-    <sys:String x:Key="Str_Gpu_158">VRAM overclock is independent of the V/F curve and core clocks. Applies only the memory offset.</sys:String>
-    <sys:String x:Key="Str_Gpu_159">Fan curve editor</sys:String>
-    <sys:String x:Key="Str_Gpu_160">Voltage/frequency curve editor</sys:String>
-    <sys:String x:Key="Str_Gpu_161">GPU temperature and fan history</sys:String>
+    <sys:String x:Key="Str_Gpu_150">Skip safe mode this session</sys:String>
+    <sys:String x:Key="Str_Gpu_151">Allows GearShift to write to the GPU even while Windows is in safe mode. Valid only for this session; it deactivates again on restart.</sys:String>
+    <sys:String x:Key="Str_Gpu_152">Enable safe mode bypass?\n\nThis will allow GearShift to write to the GPU this session even though Windows is in safe mode. The bypass deactivates on restart.</sys:String>
 </ResourceDictionary>

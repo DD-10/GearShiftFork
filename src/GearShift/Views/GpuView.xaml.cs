@@ -979,4 +979,19 @@ public partial class GpuView : UserControl, IPageActions
             L.Tr("Quitar perfil"), MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirm == MessageBoxResult.Yes) vm.RemoveGpuProfile(profile);
     }
+
+    private void GpuStartupBypassSafeMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        if (!vm.GpuStartupCanBypassSafeMode) return;
+
+        var confirm = ThemedMessageBox.Show(
+            L.Tr("Str_Gpu_152"),
+            L.Tr("Str_Gpu_150"),
+            MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (confirm == MessageBoxResult.Yes)
+        {
+            vm.GpuStartupBypassSafeMode();
+        }
+    }
 }

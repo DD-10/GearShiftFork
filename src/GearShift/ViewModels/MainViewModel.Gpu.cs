@@ -648,6 +648,21 @@ public sealed partial class MainViewModel
     /// <summary>Notifica que el estado de arranque puede haber cambiado (se llama desde la UI al cargar la página).</summary>
     public void RefreshGpuStartupStatus() => OnPropertyChanged(nameof(GpuStartupStatusText));
 
+    /// <summary>Puede activarse el bypass de modo seguro esta sesión.</summary>
+    public bool GpuStartupCanBypassSafeMode => _gpuStartupGuard.IsSafeMode && !_gpuStartupGuard.BypassSafeModeActive;
+
+    /// <summary>El bypass de modo seguro está activo esta sesión.</summary>
+    public bool GpuStartupBypassActive => _gpuStartupGuard.BypassSafeModeActive;
+
+    /// <summary>Activa el bypass manual de modo seguro para esta sesión (permite escrituras de GPU a pesar de estar en modo seguro).</summary>
+    public void GpuStartupBypassSafeMode()
+    {
+        _gpuStartupGuard.BypassSafeMode();
+        OnPropertyChanged(nameof(GpuStartupStatusText));
+        OnPropertyChanged(nameof(GpuStartupCanBypassSafeMode));
+        OnPropertyChanged(nameof(GpuStartupBypassActive));
+    }
+
     /// <summary>
     /// Carga un perfil en el editor y lo aplica con las mismas rutinas que los botones de
     /// «Aplicar», de modo que el motor lo reaplica al iniciar Windows.

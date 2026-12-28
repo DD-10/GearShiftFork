@@ -724,14 +724,7 @@
     <sys:String x:Key="Str_GameEngine_054">Ilimitada</sys:String>
     <sys:String x:Key="Str_Gpu_143">Reset</sys:String>
     <sys:String x:Key="Str_Gpu_144">Restaura la curva V/F a sus valores de fábrica y borra el desplazamiento de memoria. El modo manual permanece activado.</sys:String>
-    <sys:String x:Key="Str_Gpu_150">Base</sys:String>
-    <sys:String x:Key="Str_Gpu_151">Frecuencia de fábrica para este voltaje.</sys:String>
-    <sys:String x:Key="Str_Gpu_152">Curva de fábrica</sys:String>
-    <sys:String x:Key="Str_Gpu_153">Tu curva (aplicada)</sys:String>
-    <sys:String x:Key="Str_Gpu_156">VOLTAJE DEL RIEL</sys:String>
-    <sys:String x:Key="Str_Gpu_157">Desplazamiento del riel de voltaje (mV). Es independiente de la curva V/F; para undervolt de la curva usa «Limitar voltaje de la curva».</sys:String>
-    <sys:String x:Key="Str_Gpu_158">El overclock de VRAM es independiente de la curva V/F y de los relojes del núcleo. Aplica solo el desplazamiento de memoria.</sys:String>
-    <sys:String x:Key="Str_Gpu_159">Editor de curva del ventilador</sys:String>
-    <sys:String x:Key="Str_Gpu_160">Editor de curva de voltaje/frecuencia</sys:String>
-    <sys:String x:Key="Str_Gpu_161">Historial de temperatura y ventilador de GPU</sys:String>
+    <sys:String x:Key="Str_Gpu_150">Saltar modo seguro esta sesión</sys:String>
+    <sys:String x:Key="Str_Gpu_151">Permite que GearShift escriba en la GPU aunque Windows esté en modo seguro. Solo vale para esta sesión; al reiniciar se desactiva de nuevo.</sys:String>
+    <sys:String x:Key="Str_Gpu_152">¿Activar el bypass de modo seguro?\n\nEsto permitirá que GearShift escriba en la GPU esta sesión aunque Windows esté en modo seguro. El bypass se desactiva al reiniciar.</sys:String>
 </ResourceDictionary>

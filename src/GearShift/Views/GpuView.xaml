@@ -276,6 +276,13 @@
                         </Grid>
                         <TextBlock Text="{Binding GpuStartupStatusText}" Style="{StaticResource MutedText}"
                                    FontSize="{StaticResource TypeCaption}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                        <Button Content="{DynamicResource Str_Gpu_150}"
+                                Click="GpuStartupBypassSafeMode_Click"
+                                Style="{StaticResource GpuChipButton}"
+                                Margin="0,8,0,0"
+                                Visibility="{Binding GpuStartupCanBypassSafeMode, Converter={StaticResource BoolToVisibility}}"
+                                ToolTip="{DynamicResource Str_Gpu_151}"
+                                AutomationProperties.Name="{DynamicResource Str_Gpu_150}"/>
                     </StackPanel>
                 </Border>
 

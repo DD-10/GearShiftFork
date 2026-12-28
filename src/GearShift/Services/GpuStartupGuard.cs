@@ -37,6 +37,11 @@ public sealed class GpuStartupGuard : IDisposable
     private readonly TimeSpan _stabilityWindow;
     private int _incidents;
     private bool _disposed;
+    // Bypass de modo seguro solo para la sesión actual (memoria, no persistido).
+    private bool _bypassSafeMode;
+
+    /// <summary>Indica si el usuario ha activado el bypass manual de modo seguro esta sesión.</summary>
+    public bool BypassSafeModeActive => _bypassSafeMode;
 
     public GpuStartupGuard(string directory, Func<bool>? isSafeMode = null, Func<DateTimeOffset>? now = null,
         TimeSpan? stabilityWindow = null)
@@ -57,8 +62,11 @@ public sealed class GpuStartupGuard : IDisposable
     /// <summary>Hay un marcador pendiente: el arranque anterior no terminó la ventana de estabilidad.</summary>
     public bool IsBlocked => TryReadMarker(out _);
 
-    /// <summary>El sistema está en modo seguro: no se deben escribir valores en la GPU.</summary>
-    public bool IsSafeMode => _isSafeMode();
+    /// <summary>
+    /// El sistema está en modo seguro: no se deben escribir valores en la GPU.
+    /// Devuelve false si el usuario activó el bypass manual esta sesión.
+    /// </summary>
+    public bool IsSafeMode => _isSafeMode() && !_bypassSafeMode;
 
     /// <summary>Número de incidencias registradas (persistido; se re-lee desde disco).</summary>
     public int Incidents => _incidents;
@@ -112,7 +120,7 @@ public sealed class GpuStartupGuard : IDisposable
     public bool BeginApply(string profileId, string gpuId, string driverVersion)
     {
         if (IsBlocked) return false;
-        if (_isSafeMode()) return false;
+        if (_isSafeMode() && !_bypassSafeMode) return false;
 
         var marker = new StartupMarker
         {
@@ -220,9 +228,20 @@ public sealed class GpuStartupGuard : IDisposable
         _incidents = 0;
         try
         {
-            if (File.Exists(_incidentsPath)) File.Delete(_incidentsPath);
+            Directory.CreateDirectory(_directory);
+            File.WriteAllText(_incidentsPath, "0");
         }
         catch { }
+        StateChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Activa el bypass manual de modo seguro para la sesión actual. Permite escrituras
+    /// de GPU a pesar de estar en modo seguro. Solo en memoria; se pierde al reiniciar.
+    /// </summary>
+    public void BypassSafeMode()
+    {
+        _bypassSafeMode = true;
         StateChanged?.Invoke();
     }
 
