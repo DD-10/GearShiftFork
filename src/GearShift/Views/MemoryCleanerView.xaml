@@ -31,7 +31,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Text="{DynamicResource Str_MemoryCleaner_001}" FontSize="13.5" FontWeight="SemiBold"/>
-                            <TextBlock Text="{Binding StandbySummaryText}" FontSize="12" Margin="0,4,0,0"/>
+                            <TextBlock Text="{Binding StandbySummaryText}" FontSize="{StaticResource TypeCaption}" Margin="0,4,0,0"/>
                             <TextBlock Text="{Binding StandbyActionText}" Style="{StaticResource MutedText}" FontSize="11.5" Margin="0,2,0,0"/>
                             <TextBlock Text="{DynamicResource Str_MemoryCleaner_002}"
                                        Style="{StaticResource MutedText}" FontSize="11.5" Margin="0,4,0,0" TextWrapping="Wrap"/>
@@ -47,8 +47,8 @@
             <StackPanel x:Name="PanelCleaner" Margin="0,0,0,4">
                 <Border Style="{StaticResource InfoBar}" Padding="14,10" Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource Str_MemoryCleaner_006}" FontSize="12.5" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding StorageDisplayStatus.DirectStorageSummary}" Style="{StaticResource MutedText}" FontSize="12" Margin="0,2,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_MemoryCleaner_006}" FontSize="{StaticResource TypeBody}" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding StorageDisplayStatus.DirectStorageSummary}" Style="{StaticResource MutedText}" FontSize="{StaticResource TypeCaption}" Margin="0,2,0,0"/>
                     </StackPanel>
                 </Border>
                 <views:CleanerView x:Name="CleanerHost"/>

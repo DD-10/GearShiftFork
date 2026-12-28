@@ -22,7 +22,7 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <TextBlock Grid.Row="0" x:Name="TitleText" FontSize="16" FontWeight="SemiBold"
+            <TextBlock Grid.Row="0" x:Name="TitleText" FontSize="{StaticResource TypeTitle}" FontWeight="SemiBold"
                        Margin="24,22,24,0" TextWrapping="Wrap"/>
 
             <ScrollViewer Grid.Row="1" Margin="24,10,24,0" VerticalScrollBarVisibility="Auto" MaxHeight="420">

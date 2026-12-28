@@ -26,7 +26,7 @@
                                      ToolTip="{DynamicResource Str_Revert_021}" PreviewKeyDown="SearchBox_PreviewKeyDown" AutomationProperties.Name="{DynamicResource Str_Revert_022}"/>
                             <Path Data="M6.5,11.5 A5,5 0 1 1 11.5,6.5 A5,5 0 1 1 6.5,11.5 M10,10 L14,14" Width="15" Height="15" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
                                   Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                            <TextBlock Text="{DynamicResource Str_Revert_001}" Margin="34,0,34,0" VerticalAlignment="Center" IsHitTestVisible="False" FontSize="12.5">
+                            <TextBlock Text="{DynamicResource Str_Revert_001}" Margin="34,0,34,0" VerticalAlignment="Center" IsHitTestVisible="False" FontSize="{StaticResource TypeBody}">
                                 <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding RevertSearchText}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
                             </TextBlock>
                             <Button Click="ClearSearch_Click">
@@ -50,8 +50,8 @@
 
                     <Border Grid.Row="1" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,1" Padding="14,8,20,8">
                         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition Width="*"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="1" Text="{DynamicResource Str_Revert_002}" Style="{StaticResource MetricLabel}" FontSize="11"/>
-                            <TextBlock Grid.Column="2" Text="{DynamicResource Str_Revert_003}" Style="{StaticResource MetricLabel}" FontSize="11" HorizontalAlignment="Right"/>
+                            <TextBlock Grid.Column="1" Text="{DynamicResource Str_Revert_002}" Style="{StaticResource MetricLabel}" FontSize="{StaticResource TypeCaption}"/>
+                            <TextBlock Grid.Column="2" Text="{DynamicResource Str_Revert_003}" Style="{StaticResource MetricLabel}" FontSize="{StaticResource TypeCaption}" HorizontalAlignment="Right"/>
                         </Grid>
                     </Border>
 
@@ -65,7 +65,7 @@
                                             <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="2,0,0,0" AutomationProperties.Name="{Binding Name}"/>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                                 <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
-                                                <TextBlock Text="{Binding Description}" Style="{StaticResource ListMeta}" FontSize="12" Margin="0,3,0,0" ToolTip="{Binding Notes}"/>
+                                                <TextBlock Text="{Binding Description}" Style="{StaticResource ListMeta}" FontSize="{StaticResource TypeCaption}" Margin="0,3,0,0" ToolTip="{Binding Notes}"/>
                                             </StackPanel>
                                             <TextBlock Grid.Column="2" Text="{DynamicResource Str_Revert_004}" Foreground="{DynamicResource SuccessBrush}" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip="{Binding StatusNote}"/>
                                         </Grid>
@@ -91,11 +91,11 @@
                 <!-- Panel de recuperación -->
                 <Border Grid.Column="1" Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="1,0,0,0" Padding="20,18">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource Str_Revert_007}" Style="{StaticResource MutedText}" FontSize="12.5"/>
+                        <TextBlock Text="{DynamicResource Str_Revert_007}" Style="{StaticResource MutedText}" FontSize="{StaticResource TypeBody}"/>
                         <TextBlock Text="{Binding RevertibleCount}" FontSize="32" FontWeight="SemiBold" Margin="0,2,0,0"/>
-                        <TextBlock Text="{DynamicResource Str_Revert_008}" Style="{StaticResource MutedText}" FontSize="12" Margin="0,2,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_Revert_008}" Style="{StaticResource MutedText}" FontSize="{StaticResource TypeCaption}" Margin="0,2,0,0"/>
                         <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="0,16,0,14"/>
-                        <TextBlock Text="{DynamicResource Str_Revert_009}" FontSize="14" FontWeight="SemiBold"/>
+                        <TextBlock Text="{DynamicResource Str_Revert_009}" FontSize="{StaticResource TypeBody}" FontWeight="SemiBold"/>
                         <StackPanel Margin="0,11,0,0">
                             <TextBlock Text="{DynamicResource Str_Revert_010}" FontSize="13" FontWeight="Medium"/>
                             <TextBlock Text="{DynamicResource Str_Revert_011}" Style="{StaticResource ListMeta}" TextWrapping="Wrap" Margin="0,2,0,0"/>
@@ -106,7 +106,7 @@
                             <TextBlock Text="{DynamicResource Str_Revert_014}" FontSize="13" FontWeight="Medium"/>
                             <TextBlock Text="{DynamicResource Str_Revert_015}" Style="{StaticResource ListMeta}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                         </StackPanel>
-                        <TextBlock Text="{DynamicResource Str_Revert_016}" Style="{StaticResource MutedText}" FontSize="12" Margin="0,16,0,0"/>
+                        <TextBlock Text="{DynamicResource Str_Revert_016}" Style="{StaticResource MutedText}" FontSize="{StaticResource TypeCaption}" Margin="0,16,0,0"/>
                     </StackPanel>
                 </Border>
             </Grid>

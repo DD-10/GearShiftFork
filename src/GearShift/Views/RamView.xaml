@@ -14,11 +14,11 @@
                     </Grid>
                     <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
                         <TextBlock Text="{Binding MemoryAvailableMb, StringFormat={}{0:N0}}" FontSize="35" FontWeight="SemiBold"/>
-                        <TextBlock Text="{DynamicResource Str_Ram_003}" FontSize="14" VerticalAlignment="Bottom" Margin="5,0,0,8" Foreground="{DynamicResource MutedBrush}"/>
+                        <TextBlock Text="{DynamicResource Str_Ram_003}" FontSize="{StaticResource TypeBody}" VerticalAlignment="Bottom" Margin="5,0,0,8" Foreground="{DynamicResource MutedBrush}"/>
                     </StackPanel>
                     <TextBlock Text="{Binding MemorySummary}" Style="{StaticResource MutedText}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                     <ProgressBar Value="{Binding MemoryUsedPercent, Mode=OneWay}" Maximum="100" Height="8" Margin="0,15,0,0"/>
-                    <TextBlock Text="{Binding MemoryUsedText}" Style="{StaticResource MutedText}" FontSize="12" Margin="0,5,0,0"/>
+                    <TextBlock Text="{Binding MemoryUsedText}" Style="{StaticResource MutedText}" FontSize="{StaticResource TypeCaption}" Margin="0,5,0,0"/>
                     <WrapPanel Margin="0,15,0,0">
                         <Button Content="{DynamicResource Str_Ram_019}" Style="{StaticResource PrimaryButton}" Click="CleanNow_Click" Margin="0,0,7,7"/>
                     </WrapPanel>
@@ -27,7 +27,7 @@
 
             <Border Style="{StaticResource Card}" Margin="0,0,0,10">
                 <StackPanel>
-                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="{DynamicResource Str_Ram_004}" Style="{StaticResource SectionTitle}"/><TextBlock Grid.Column="1" Text="{Binding MemoryHistorySummary}" Style="{StaticResource MutedText}" FontSize="12" VerticalAlignment="Center"/></Grid>
+                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="{DynamicResource Str_Ram_004}" Style="{StaticResource SectionTitle}"/><TextBlock Grid.Column="1" Text="{Binding MemoryHistorySummary}" Style="{StaticResource MutedText}" FontSize="{StaticResource TypeCaption}" VerticalAlignment="Center"/></Grid>
                     <Grid Height="142" Margin="0,12,0,0">
                         <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                         <Border Grid.Row="0" Height="1" Background="{DynamicResource ChartGridBrush}" VerticalAlignment="Top"/><Border Grid.Row="1" Height="1" Background="{DynamicResource ChartGridBrush}" VerticalAlignment="Top"/><Border Grid.Row="2" Height="1" Background="{DynamicResource ChartGridBrush}" VerticalAlignment="Top"/><Border Grid.Row="3" Height="1" Background="{DynamicResource ChartGridBrush}" VerticalAlignment="Top"/>
@@ -41,14 +41,14 @@
                 <StackPanel>
                     <TextBlock Text="{DynamicResource Str_Ram_006}" Style="{StaticResource SectionTitle}"/>
                     <TextBlock Text="{Binding RamCleanResultText}" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                    <TextBlock Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,7,0,0" Text="{DynamicResource Str_Ram_007}"/>
+                    <TextBlock Style="{StaticResource MutedText}" FontSize="{StaticResource TypeBody}" TextWrapping="Wrap" Margin="0,7,0,0" Text="{DynamicResource Str_Ram_007}"/>
                 </StackPanel>
             </Border>
 
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="{DynamicResource Str_Ram_008}" Style="{StaticResource SectionTitle}"/><TextBlock Grid.Column="1" Text="{DynamicResource Str_Ram_009}" Style="{StaticResource MutedText}" FontSize="11.5" VerticalAlignment="Center"/></Grid>
-                    <ItemsControl ItemsSource="{Binding TopMemoryProcesses}" Margin="0,9,0,0"><ItemsControl.ItemTemplate><DataTemplate><Grid Margin="0,6"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Id, StringFormat={}  ·  PID {0}}" Style="{StaticResource MutedText}" FontSize="11.5"/></StackPanel><TextBlock Grid.Column="1" Text="{Binding MemoryMb, StringFormat={}{0:0.0} MB}" FontSize="12" FontWeight="SemiBold"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                    <ItemsControl ItemsSource="{Binding TopMemoryProcesses}" Margin="0,9,0,0"><ItemsControl.ItemTemplate><DataTemplate><Grid Margin="0,6"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Id, StringFormat={}  ·  PID {0}}" Style="{StaticResource MutedText}" FontSize="11.5"/></StackPanel><TextBlock Grid.Column="1" Text="{Binding MemoryMb, StringFormat={}{0:0.0} MB}" FontSize="{StaticResource TypeCaption}" FontWeight="SemiBold"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                 </StackPanel>
             </Border>
         </StackPanel>
@@ -57,7 +57,7 @@
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource Str_Ram_010}" Style="{StaticResource SectionTitle}"/>
-                    <TextBlock Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,5,0,0" Text="{DynamicResource Str_Ram_011}"/>
+                    <TextBlock Style="{StaticResource MutedText}" FontSize="{StaticResource TypeBody}" Margin="0,5,0,0" Text="{DynamicResource Str_Ram_011}"/>
                     <CheckBox IsChecked="{Binding RamAutoEnabled, Mode=TwoWay}" Margin="0,14,0,0">
                         <TextBlock Text="{DynamicResource Str_Ram_020}" TextWrapping="Wrap"/>
                     </CheckBox>
@@ -76,7 +76,7 @@
                 </StackPanel>
             </Border>
             <Border Style="{StaticResource Card}" Margin="0,10,0,0">
-                <StackPanel><TextBlock Text="{DynamicResource Str_Ram_016}" Style="{StaticResource SectionTitle}"/><TextBlock Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" Margin="0,7,0,0" Text="{DynamicResource Str_Ram_017}"/><Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="0,12,0,10"/><TextBlock Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap" Text="{DynamicResource Str_Ram_018}"/></StackPanel>
+                <StackPanel><TextBlock Text="{DynamicResource Str_Ram_016}" Style="{StaticResource SectionTitle}"/><TextBlock Style="{StaticResource MutedText}" FontSize="{StaticResource TypeBody}" TextWrapping="Wrap" Margin="0,7,0,0" Text="{DynamicResource Str_Ram_017}"/><Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="0,12,0,10"/><TextBlock Style="{StaticResource MutedText}" FontSize="{StaticResource TypeBody}" TextWrapping="Wrap" Text="{DynamicResource Str_Ram_018}"/></StackPanel>
             </Border>
         </StackPanel>
     </Grid>

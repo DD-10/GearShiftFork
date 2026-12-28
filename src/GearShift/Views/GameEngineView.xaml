@@ -10,7 +10,7 @@
                 <StackPanel>
                     <TextBlock Text="{DynamicResource Str_GameEngine_001}" Style="{StaticResource SectionTitle}"/>
                     <TextBlock Text="{DynamicResource Str_GameEngine_002}" Style="{StaticResource MutedText}"
-                               FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                               FontSize="{StaticResource TypeBody}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                     <CheckBox Content="{DynamicResource Str_GameEngine_003}" IsChecked="{Binding GameEngineEnabled, Mode=TwoWay}"
                               FontWeight="SemiBold" Margin="0,14,0,0"/>
                     <StackPanel Margin="28,8,0,0">
@@ -24,7 +24,7 @@
                                    FontSize="11.5" Margin="28,2,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
                     <TextBlock Text="{Binding GameEngineStatusText}" Style="{StaticResource MutedText}"
-                               FontSize="12" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                               FontSize="{StaticResource TypeCaption}" Margin="0,12,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 
@@ -33,7 +33,7 @@
                 <StackPanel>
                     <TextBlock Text="{DynamicResource Str_GameEngine_008}" Style="{StaticResource SectionTitle}"/>
                     <TextBlock Text="{DynamicResource Str_GameEngine_009}" Style="{StaticResource MutedText}"
-                               FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                               FontSize="{StaticResource TypeBody}" Margin="0,4,0,0" TextWrapping="Wrap"/>
 
                     <Grid Margin="0,14,0,0">
                         <Grid.ColumnDefinitions>
@@ -87,7 +87,7 @@
                                     <ColumnDefinition Width="240"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="{DynamicResource Str_GameEngine_051}" Style="{StaticResource MutedText}"
-                                           FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                           FontSize="{StaticResource TypeCaption}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                 <ComboBox Grid.Column="1" SelectedIndex="{Binding GameEngineShaderCacheIndex, Mode=TwoWay}"
                                           Height="34" AutomationProperties.Name="{DynamicResource Str_GameEngine_051}">
                                     <ComboBoxItem Content="{DynamicResource Str_GameEngine_052}"/>
@@ -110,7 +110,7 @@
                 <StackPanel>
                     <TextBlock Text="{DynamicResource Str_GameEngine_029}" Style="{StaticResource SectionTitle}"/>
                     <TextBlock Text="{DynamicResource Str_GameEngine_030}" Style="{StaticResource MutedText}"
-                               FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                               FontSize="{StaticResource TypeBody}" Margin="0,4,0,0" TextWrapping="Wrap"/>
 
                     <Grid Margin="0,14,0,0">
                         <Grid.ColumnDefinitions>
@@ -118,12 +118,12 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <Grid Grid.Column="0" Margin="0,0,8,0">
-                            <TextBox x:Name="NewProfileBox" Padding="11,6" MinHeight="36" FontSize="12.5"
+                            <TextBox x:Name="NewProfileBox" Padding="11,6" MinHeight="36" FontSize="{StaticResource TypeBody}"
                                      Text="{Binding NewGameProfileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                      KeyDown="NewProfileBox_KeyDown"
                                      AutomationProperties.Name="{DynamicResource Str_GameEngine_050}"/>
                             <TextBlock Text="{DynamicResource Str_GameEngine_032}" Margin="12,0,0,0" VerticalAlignment="Center"
-                                       IsHitTestVisible="False" FontSize="12">
+                                       IsHitTestVisible="False" FontSize="{StaticResource TypeCaption}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
                                         <Setter Property="Visibility" Value="Collapsed"/>
@@ -175,7 +175,7 @@
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ListBoxItem">
-                                            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="6">
+                                            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="{StaticResource RadiusSm}">
                                                 <ContentPresenter/>
                                             </Border>
                                             <ControlTemplate.Triggers>
@@ -209,7 +209,7 @@
                                                            FontFamily="{StaticResource DataFont}" FontSize="11.5" VerticalAlignment="Center"/>
                                             </StackPanel>
                                             <TextBlock Text="{Binding DetailText}" Style="{StaticResource MutedText}"
-                                                       FontSize="11" Margin="0,2,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                                       FontSize="{StaticResource TypeCaption}" Margin="0,2,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                         <Button Grid.Column="2" Style="{StaticResource ClearSearchButton}" Margin="0"
                                                 Click="RemoveProfile_Click" Tag="{Binding}"
@@ -232,7 +232,7 @@
                             </Style>
                         </Border.Style>
                         <StackPanel DataContext="{Binding SelectedGameProfile}">
-                            <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding Title}" FontSize="{StaticResource TypeBody}" FontWeight="SemiBold"/>
                             <TextBlock Text="{Binding Subtitle}" Style="{StaticResource MutedText}" FontSize="11.5"
                                        FontFamily="{StaticResource DataFont}" Margin="0,2,0,0"/>
                             <CheckBox Content="{DynamicResource Str_GameEngine_034}" IsChecked="{Binding UseCustom, Mode=TwoWay}"
@@ -299,7 +299,7 @@
                                         </Grid.RowDefinitions>
 
                                         <TextBlock Grid.Row="0" Text="{DynamicResource Str_GameEngine_038}" Style="{StaticResource MutedText}"
-                                                   FontSize="12" VerticalAlignment="Center" Margin="0,0,10,10"/>
+                                                   FontSize="{StaticResource TypeCaption}" VerticalAlignment="Center" Margin="0,0,10,10"/>
                                         <ComboBox Grid.Row="0" Grid.Column="1" SelectedIndex="{Binding NvLowLatencyIndex, Mode=TwoWay}"
                                                   Height="34" Margin="0,0,0,10">
                                             <ComboBoxItem Content="{DynamicResource Str_GameEngine_039}"/>
@@ -308,7 +308,7 @@
                                         </ComboBox>
 
                                         <TextBlock Grid.Row="1" Text="{DynamicResource Str_GameEngine_042}" Style="{StaticResource MutedText}"
-                                                   FontSize="12" VerticalAlignment="Center" Margin="0,0,10,10"/>
+                                                   FontSize="{StaticResource TypeCaption}" VerticalAlignment="Center" Margin="0,0,10,10"/>
                                         <ComboBox Grid.Row="1" Grid.Column="1" SelectedIndex="{Binding NvPowerIndex, Mode=TwoWay}"
                                                   Height="34" Margin="0,0,0,10">
                                             <ComboBoxItem Content="{DynamicResource Str_GameEngine_043}"/>
@@ -316,7 +316,7 @@
                                         </ComboBox>
 
                                         <TextBlock Grid.Row="2" Text="{DynamicResource Str_GameEngine_044}" Style="{StaticResource MutedText}"
-                                                   FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                                   FontSize="{StaticResource TypeCaption}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                         <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding NvFrameLimitFps, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
                                                  Style="{StaticResource CompactNumberBox}" Width="90" HorizontalAlignment="Left"
                                                  AutomationProperties.Name="{DynamicResource Str_GameEngine_044}"/>
@@ -324,7 +324,7 @@
                                                    Style="{StaticResource MutedText}" FontSize="11.5" VerticalAlignment="Center" Margin="10,0,0,0"/>
 
                                         <TextBlock Grid.Row="3" Text="{DynamicResource Str_GameEngine_051}" Style="{StaticResource MutedText}"
-                                                   FontSize="12" VerticalAlignment="Center" Margin="0,10,10,0"/>
+                                                   FontSize="{StaticResource TypeCaption}" VerticalAlignment="Center" Margin="0,10,10,0"/>
                                         <ComboBox Grid.Row="3" Grid.Column="1" SelectedIndex="{Binding ShaderCacheIndex, Mode=TwoWay}"
                                                   Height="34" Margin="0,10,0,0" AutomationProperties.Name="{DynamicResource Str_GameEngine_051}">
                                             <ComboBoxItem Content="{DynamicResource Str_GameEngine_052}"/>
@@ -338,7 +338,7 @@
                     </Border>
 
                     <TextBlock Text="{DynamicResource Str_GameEngine_046}"
-                               FontSize="12" Margin="0,14,0,0" TextWrapping="Wrap">
+                               FontSize="{StaticResource TypeCaption}" Margin="0,14,0,0" TextWrapping="Wrap">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
                                 <Setter Property="Visibility" Value="Collapsed"/>

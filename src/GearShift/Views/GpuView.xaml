@@ -595,7 +595,7 @@
                                 <TextBlock x:Name="VfStepHint" Style="{StaticResource MutedText}" FontSize="11.5"
                                            TextAlignment="Center" Margin="0,2,0,0" Visibility="Collapsed"/>
                                 <!-- Leyenda de la curva V/F -->
-                                <Border Margin="0,6,0,0" Padding="8" Background="{DynamicResource Surface3Brush}" CornerRadius="6">
+                                <Border Margin="0,6,0,0" Padding="8" Background="{DynamicResource Surface3Brush}" CornerRadius="{StaticResource RadiusSm}">
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                         <Border Width="16" Height="2" Background="{DynamicResource CurveBaseBrush}" CornerRadius="1" Margin="0,0,6,0"/>
                                         <TextBlock Text="{DynamicResource Str_Gpu_152}" Style="{StaticResource MutedText}" FontSize="{StaticResource TypeCaption}" Margin="0,0,16,0"/>

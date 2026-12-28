@@ -73,12 +73,12 @@
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Platform}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"/>
-                                                <TextBlock Grid.Column="1" Text="{Binding Path}" Style="{StaticResource MutedText}" FontSize="12"
+                                                <TextBlock Text="{Binding Platform}" FontWeight="SemiBold" FontSize="{StaticResource TypeCaption}" VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Path}" Style="{StaticResource MutedText}" FontSize="{StaticResource TypeCaption}"
                                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                                <Button Grid.Column="2" Click="ToggleDefenderFolder_Click" Style="{StaticResource ToolbarButton}" Padding="10,4" MinHeight="28" FontSize="12">
+                                                <Button Grid.Column="2" Click="ToggleDefenderFolder_Click" Style="{StaticResource ToolbarButton}" Padding="10,4" MinHeight="28" FontSize="{StaticResource TypeCaption}">
                                                     <Button.Content>
-                                                        <TextBlock FontSize="12">
+                                                        <TextBlock FontSize="{StaticResource TypeCaption}">
                                                             <TextBlock.Style>
                                                                 <Style TargetType="TextBlock">
                                                                     <Setter Property="Text" Value="{DynamicResource Str_Optimizations_014}"/>

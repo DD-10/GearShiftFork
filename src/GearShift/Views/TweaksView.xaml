@@ -13,7 +13,7 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center">
                 <WrapPanel>
-                    <TextBlock Text="{DynamicResource Str_Tweaks_001}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}"
+                    <TextBlock Text="{DynamicResource Str_Tweaks_001}" FontSize="{StaticResource TypeBody}" Foreground="{DynamicResource MutedBrush}"
                                VerticalAlignment="Center" Margin="0,0,10,0"/>
                     <Border Style="{StaticResource SegmentGroup}">
                         <StackPanel Orientation="Horizontal">
@@ -55,7 +55,7 @@
                         <Path Data="M6.5,11.5 A5,5 0 1 1 11.5,6.5 A5,5 0 1 1 6.5,11.5 M10,10 L14,14"
                               Width="15" Height="15" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"
                               Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                        <TextBlock Text="{DynamicResource Str_Tweaks_002}" Margin="34,0,34,0" VerticalAlignment="Center" IsHitTestVisible="False" FontSize="12.5">
+                        <TextBlock Text="{DynamicResource Str_Tweaks_002}" Margin="34,0,34,0" VerticalAlignment="Center" IsHitTestVisible="False" FontSize="{StaticResource TypeBody}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -94,8 +94,8 @@
                 <Border Grid.Row="1" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,1" Padding="14,8,20,8">
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition Width="*"/><ColumnDefinition Width="160"/></Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="1" Text="{DynamicResource Str_Tweaks_003}" Style="{StaticResource MetricLabel}" FontSize="11"/>
-                        <TextBlock Grid.Column="2" Text="{DynamicResource Str_Tweaks_004}" Style="{StaticResource MetricLabel}" FontSize="11" HorizontalAlignment="Right"/>
+                        <TextBlock Grid.Column="1" Text="{DynamicResource Str_Tweaks_003}" Style="{StaticResource MetricLabel}" FontSize="{StaticResource TypeCaption}"/>
+                        <TextBlock Grid.Column="2" Text="{DynamicResource Str_Tweaks_004}" Style="{StaticResource MetricLabel}" FontSize="{StaticResource TypeCaption}" HorizontalAlignment="Right"/>
                     </Grid>
                 </Border>
 
@@ -112,7 +112,7 @@
                                                   AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Description}"/>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                             <WrapPanel VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" FontSize="14"
+                                                <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}" FontWeight="SemiBold" FontSize="{StaticResource TypeBody}"
                                                            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center"/>
                                                 <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="5" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center"
                                                         ToolTip="{DynamicResource Str_Tweaks_032}" Visibility="{Binding Recommended, Converter={StaticResource BoolToVisibility}}">
@@ -134,13 +134,13 @@
                                                     </TextBlock.Style>
                                                 </TextBlock>
                                             </WrapPanel>
-                                            <TextBlock Text="{Binding Description}" Style="{StaticResource MutedText}" FontSize="12.5" TextWrapping="Wrap"
+                                            <TextBlock Text="{Binding Description}" Style="{StaticResource MutedText}" FontSize="{StaticResource TypeBody}" TextWrapping="Wrap"
                                                        LineHeight="17.5" MaxHeight="36" TextTrimming="CharacterEllipsis" ToolTip="{Binding Notes}" Margin="0,3,0,0"/>
                                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
                                                         Visibility="{Binding IsWin32PriorityTweak, Converter={StaticResource BoolToVisibility}}">
                                                 <TextBlock Text="{DynamicResource Str_Tweaks_Win32Preset}" Style="{StaticResource MutedText}"
-                                                           FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                                <ComboBox Width="250" MinHeight="30" Padding="8,4" FontSize="12"
+                                                           FontSize="{StaticResource TypeCaption}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <ComboBox Width="250" MinHeight="30" Padding="8,4" FontSize="{StaticResource TypeCaption}"
                                                           ItemsSource="{Binding DataContext.Win32PriorityOptions, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                           SelectedValuePath="Value"
                                                           SelectedValue="{Binding DataContext.Win32PriorityPreset, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}">
@@ -163,7 +163,7 @@
                                                 </TextBlock.Style>
                                             </TextBlock>
                                             <TextBlock Text="{Binding StatusNote}" Style="{StaticResource ListMeta}" FontSize="11.5" TextAlignment="Right" HorizontalAlignment="Right" Margin="0,3,0,0" ToolTip="{Binding StatusNote}"/>
-                                            <TextBlock Text="{DynamicResource Str_Tweaks_009}" FontSize="11" FontWeight="Medium" Foreground="{DynamicResource WarnBrush}" HorizontalAlignment="Right" Margin="0,2,0,0">
+                                            <TextBlock Text="{DynamicResource Str_Tweaks_009}" FontSize="{StaticResource TypeCaption}" FontWeight="Medium" Foreground="{DynamicResource WarnBrush}" HorizontalAlignment="Right" Margin="0,2,0,0">
                                                 <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding RequiresRestart}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
                                             </TextBlock>
                                         </StackPanel>

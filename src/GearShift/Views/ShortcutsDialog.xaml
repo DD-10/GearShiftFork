@@ -10,12 +10,12 @@
         PreviewKeyDown="Window_PreviewKeyDown"
         MouseLeftButtonDown="Window_MouseLeftButtonDown">
     <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrushC}"
-            BorderThickness="1" CornerRadius="8" Padding="24">
+            BorderThickness="1" CornerRadius="{StaticResource RadiusMd}" Padding="24">
         <StackPanel>
             <TextBlock Text="{DynamicResource Str_Shortcuts_001}" FontFamily="{StaticResource DisplayFont}"
                        FontSize="20" FontWeight="SemiBold"/>
             <TextBlock Text="{DynamicResource Str_Shortcuts_002}" Style="{StaticResource MutedText}"
-                       FontSize="12.5" Margin="0,4,0,14"/>
+                       FontSize="{StaticResource TypeBody}" Margin="0,4,0,14"/>
 
             <ItemsControl ItemsSource="{x:Static models:Shortcuts.All}">
                 <ItemsControl.ItemTemplate>
@@ -25,10 +25,10 @@
                                 <ColumnDefinition Width="140"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
-                            <Border Background="{DynamicResource Surface2Brush}" CornerRadius="6"
+                            <Border Background="{DynamicResource Surface2Brush}" CornerRadius="{StaticResource RadiusSm}"
                                     Padding="8,3" HorizontalAlignment="Left">
                                 <TextBlock Text="{Binding Keys}" FontFamily="{StaticResource DataFont}"
-                                           FontSize="12" FontWeight="SemiBold"/>
+                                           FontSize="{StaticResource TypeCaption}" FontWeight="SemiBold"/>
                             </Border>
                             <TextBlock Grid.Column="1" Text="{Binding Action}" FontSize="13"
                                        Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"
@@ -40,8 +40,8 @@
 
             <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="0,16,0,12"/>
 
-            <TextBlock Text="{DynamicResource Str_Shortcuts_003}" FontSize="14" FontWeight="SemiBold"/>
-            <TextBlock x:Name="AboutText" Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,5,0,0"/>
+            <TextBlock Text="{DynamicResource Str_Shortcuts_003}" FontSize="{StaticResource TypeBody}" FontWeight="SemiBold"/>
+            <TextBlock x:Name="AboutText" Style="{StaticResource MutedText}" FontSize="{StaticResource TypeBody}" Margin="0,5,0,0"/>
 
             <Button Content="{DynamicResource Str_Shortcuts_004}" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right"
                     Margin="0,18,0,0" Click="Close_Click" IsDefault="True" IsCancel="True"
