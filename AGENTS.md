@@ -39,8 +39,8 @@ audit, fix and refine it, **not** to rewrite it.
 - Do not add new features or dependencies beyond this file without asking.
 
 ## Work order
-1. ~~GPU startup safety~~ ✅ DONE
-2. ~~GPU section~~ ✅ DONE (core items; Shift+drag range, undo/redo deferred)
+1. ~~GPU startup safety~~ ✅ DONE (guard, marker, incidents, safe mode, bypass, driver limit validation)
+2. ~~GPU section~~ ✅ DONE (endpoints, shortcuts incl. undo/redo, hint/tooltip, tables, Delta, Reset styling, profiles)
 3. ~~Tweaks and debloat audit~~ ✅ DONE (docs/tweak-audit.md)
 4. ~~App-wide UX/UI pass~~ ✅ DONE (design tokens defined, applied to all 19 views)
 

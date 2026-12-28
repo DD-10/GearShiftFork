@@ -54,7 +54,18 @@
 | 4.3 | Ctrl + arrastrar punto | Inclina la curva alrededor de un extremo fijo | ⬜ |
 | 4.4 | Monotonía después de cualquier arrastre | Ventilador nunca baja al subir temperatura | ⬜ |
 
-## 5. Hint Line & Tooltips
+## 5. Undo/Redo (Ctrl+Z / Ctrl+Y)
+
+| # | Prueba | Resultado esperado | Estado |
+|---|--------|-------------------|--------|
+| 5.1 | Modificar un punto, luego Ctrl+Z | Curva vuelve al estado anterior, HintText muestra "Deshacer" | ⬜ |
+| 5.2 | Ctrl+Z después de Ctrl+Z | Deshace múltiples pasos en orden inverso | ⬜ |
+| 5.3 | Ctrl+Y después de Ctrl+Z | Rehace el último deshacer | ⬜ |
+| 5.4 | Ctrl+Z sin cambios previos | No hace nada, HintText muestra "No hay nada que deshacer" | ⬜ |
+| 5.5 | Ctrl+Y sin deshaceres previos | No hace nada, HintText muestra "No hay nada que rehacer" | ⬜ |
+| 5.6 | Modificar después de deshacer | La pila de rehacer se limpia | ⬜ |
+
+## 6. Hint Line & Tooltips
 
 | # | Prueba | Resultado esperado | Estado |
 |---|--------|-------------------|--------|
@@ -64,7 +75,7 @@
 | 5.4 | Arrastrar punto de V/F | Tooltip muestra "XX mV → YY MHz" | ⬜ |
 | 5.5 | Salir del gráfico con el ratón | Tooltip se oculta | ⬜ |
 
-## 6. Tables — Delta Column
+## 7. Tables — Delta Column
 
 | # | Prueba | Resultado esperado | Estado |
 |---|--------|-------------------|--------|
@@ -74,7 +85,7 @@
 | 6.4 | Punto pendiente (editado, no aplicado) | Delta mostrado en cursiva, opacidad 0.85 | ⬜ |
 | 6.5 | No inner scrollbars en tablas | Tabla se expande, solo el scroll del tab | ⬜ |
 
-## 7. Buttons & Profiles
+## 8. Buttons & Profiles
 
 | # | Prueba | Resultado esperado | Estado |
 |---|--------|-------------------|--------|
@@ -88,7 +99,7 @@
 | 7.8 | Botón Reset | Tiene borde visible, estados hover/foco/deshabilitado con contraste suficiente | ⬜ |
 | 7.9 | Botón Apply | Sigue siendo la acción primaria (estilo de acento) | ⬜ |
 
-## 8. Apply at Startup — Moved to GPU Tab
+## 9. Apply at Startup — Moved to GPU Tab
 
 | # | Prueba | Resultado esperado | Estado |
 |---|--------|-------------------|--------|
@@ -97,7 +108,7 @@
 | 8.3 | Seleccionar perfil en ComboBox | Se muestra qué perfil se aplicará y su estado (no validado / listo / deshabilitado tras caída) | ⬜ |
 | 8.4 | Estado después de caída | Muestra "después de una caída" con razón | ⬜ |
 
-## 9. UX/UI — Design Tokens
+## 10. UX/UI — Design Tokens
 
 | # | Prueba | Resultado esperado | Estado |
 |---|--------|-------------------|--------|
@@ -107,7 +118,25 @@
 | 9.4 | Esquinas | Usan RadiusSm/Md/Lg consistentes | ⬜ |
 | 9.5 | Navegación teclado | Tab recorre controles en orden lógico, foco visible | ⬜ |
 
-## 10. Build & Regression
+## 11. Driver Limit Validation
+
+| # | Prueba | Resultado esperado | Estado |
+|---|--------|-------------------|--------|
+| 11.1 | Aplicar desplazamiento de núcleo dentro de límites del driver | Se aplica sin advertencia | ⬜ |
+| 11.2 | Aplicar desplazamiento fuera de límites del driver | Se clampea al límite del driver, se muestra advertencia en estado | ⬜ |
+| 11.3 | Driver no expone límites (fallback) | Se usan límites hardcodeados (-300/+300 MHz núcleo, -1000/+1500 MHz memoria) | ⬜ |
+| 11.4 | Voltaje fuera de rango del riel | Se clampea o se rechaza según capacidad del riel | ⬜ |
+
+## 12. Safe Mode Bypass
+
+| # | Prueba | Resultado esperado | Estado |
+|---|--------|-------------------|--------|
+| 12.1 | En modo seguro, estado muestra "Modo seguro: GearShift no escribe en la GPU esta sesión" | Botón de bypass visible | ⬜ |
+| 12.2 | Clic en "Saltar modo seguro esta sesión" + confirmar | Bypass activado, estado cambia, GPU writes permitidas esta sesión | ⬜ |
+| 12.3 | Reiniciar la app | Bypass se desactiva (no persistido) | ⬜ |
+| 12.4 | Fuera de modo seguro | Botón de bypass no visible | ⬜ |
+
+## 13. Build & Regression
 
 | # | Prueba | Resultado esperado | Estado |
 |---|--------|-------------------|--------|
