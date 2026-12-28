@@ -464,7 +464,7 @@
                                             <TextBlock Grid.Column="1" Text="{DynamicResource Str_Gpu_028}" Style="{StaticResource GpuTableHeaderCell}"/>
                                         </Grid>
                                     </Border>
-                                    <ScrollViewer MaxHeight="226" VerticalScrollBarVisibility="Auto"
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto"
                                                   HorizontalScrollBarVisibility="Disabled">
                                         <ItemsControl x:Name="FanPointEditor" ItemsSource="{Binding GpuFanPoints}" Margin="0,2,0,0">
                                             <ItemsControl.ItemsPanel>
@@ -648,7 +648,7 @@
                                             </Grid>
                                         </Border>
 
-                                        <ScrollViewer MaxHeight="292" VerticalScrollBarVisibility="Auto"
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto"
                                                       HorizontalScrollBarVisibility="Disabled">
                                             <ItemsControl x:Name="VfPointEditor" Margin="0,3,0,0">
                                                 <ItemsControl.ItemsPanel>
@@ -725,11 +725,37 @@
                                                     AutomationProperties.Name="{DynamicResource Str_Gpu_124}"/>
                                         </Grid>
 
+                                        <!-- Memoria (VRAM) integrada en el grupo V/F -->
+                                        <Grid Margin="0,13,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="118"/>
+                                                <ColumnDefinition Width="84"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{DynamicResource Str_Gpu_007}" Style="{StaticResource MetricLabel}" VerticalAlignment="Center"/>
+                                            <TextBox x:Name="VfMemoryBox" Grid.Column="1" Style="{StaticResource CompactNumberBox}" Margin="0,0,8,0"
+                                                     Text="{Binding GpuMemoryOffsetMhz, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                     PreviewTextInput="NumericOnly_PreviewTextInput"
+                                                     PreviewKeyDown="NumberBox_PreviewKeyDown"
+                                                     ToolTip="{DynamicResource Str_Gpu_130}"
+                                                     AutomationProperties.Name="{DynamicResource Str_Gpu_130}"/>
+                                            <Slider x:Name="VfMemorySlider" Grid.Column="2" Style="{StaticResource GpuSlider}"
+                                                    Minimum="-1000" Maximum="1500" TickFrequency="50" IsSnapToTickEnabled="True"
+                                                    Value="{Binding GpuMemoryOffsetMhz, Mode=TwoWay}"
+                                                    ToolTip="{DynamicResource Str_Gpu_130}"
+                                                    AutomationProperties.Name="{DynamicResource Str_Gpu_131}"/>
+                                        </Grid>
+
                                         <WrapPanel Margin="0,11,0,0">
                                             <Button x:Name="VfApplyButton" Click="ApplyVf_Click" Style="{StaticResource GpuAccentButton}"
                                                     Margin="0,0,8,8" ToolTip="{DynamicResource Str_Gpu_105}"
                                                     AutomationProperties.Name="{DynamicResource Str_Gpu_041}">
                                                 <TextBlock Text="{DynamicResource Str_Gpu_041}" Foreground="White"/>
+                                            </Button>
+                                            <Button x:Name="ClockApplyButton" Click="ApplyClock_Click" Style="{StaticResource GpuAccentButton}"
+                                                    Margin="0,0,8,8" ToolTip="{DynamicResource Str_Gpu_108}"
+                                                    AutomationProperties.Name="{DynamicResource Str_Gpu_068}">
+                                                <TextBlock Text="{DynamicResource Str_Gpu_068}" Foreground="White"/>
                                             </Button>
                                             <Button x:Name="VfReloadButton" Content="{DynamicResource Str_Gpu_067}" Click="ReloadVfCurve_Click"
                                                     Style="{StaticResource GpuChipButton}" Margin="0,0,8,8"
@@ -739,6 +765,9 @@
                                                     Style="{StaticResource GpuChipButton}" Margin="0,0,0,8"
                                                     ToolTip="{DynamicResource Str_Gpu_144}"
                                                     AutomationProperties.Name="{DynamicResource Str_Gpu_143}"/>
+                                            <Button x:Name="ClockRevertButton" Content="{DynamicResource Str_Gpu_069}" Click="RevertClock_Click"
+                                                    Style="{StaticResource GpuChipButton}" Margin="8,0,0,0"
+                                                    ToolTip="{DynamicResource Str_Gpu_109}"/>
                                         </WrapPanel>
                                     </StackPanel>
                                 </Border>
@@ -748,53 +777,6 @@
 
                         <TextBlock Text="{Binding GpuVfStatusText}" Style="{StaticResource MutedText}" FontSize="12"
                                    TextWrapping="Wrap" Margin="0,10,0,0"/>
-                    </StackPanel>
-                </Border>
-
-                <!-- Memoria (VRAM): el único reloj independiente que queda fuera de la curva V/F. -->
-                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                    <StackPanel>
-                        <TextBlock Text="{DynamicResource Str_Gpu_042}" Style="{StaticResource SectionTitle}"/>
-                        <TextBlock Text="{DynamicResource Str_Gpu_043}"
-                                   Style="{StaticResource MutedText}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"/>
-
-                        <!-- Memoria (VRAM overclock) -->
-                        <Grid Margin="0,13,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="118"/>
-                                <ColumnDefinition Width="84"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{DynamicResource Str_Gpu_007}" Style="{StaticResource MetricLabel}" VerticalAlignment="Center"/>
-                            <TextBox x:Name="VfMemoryBox" Grid.Column="1" Style="{StaticResource CompactNumberBox}" Margin="0,0,8,0"
-                                     Text="{Binding GpuMemoryOffsetMhz, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                     PreviewTextInput="NumericOnly_PreviewTextInput"
-                                     PreviewKeyDown="NumberBox_PreviewKeyDown"
-                                     ToolTip="{DynamicResource Str_Gpu_130}"
-                                     AutomationProperties.Name="{DynamicResource Str_Gpu_130}"/>
-                            <Slider x:Name="VfMemorySlider" Grid.Column="2" Style="{StaticResource GpuSlider}"
-                                    Minimum="-1000" Maximum="1500" TickFrequency="50" IsSnapToTickEnabled="True"
-                                    Value="{Binding GpuMemoryOffsetMhz, Mode=TwoWay}"
-                                    ToolTip="{DynamicResource Str_Gpu_130}"
-                                    AutomationProperties.Name="{DynamicResource Str_Gpu_131}"/>
-                        </Grid>
-
-                        <TextBlock Text="{DynamicResource Str_Gpu_158}" Style="{StaticResource MutedText}" FontSize="11.5"
-                                   TextWrapping="Wrap" Margin="0,10,0,0"/>
-
-                        <WrapPanel Margin="0,11,0,0">
-                            <Button x:Name="ClockApplyButton" Click="ApplyClock_Click"
-                                    Style="{StaticResource GpuAccentButton}" Margin="0,0,8,0"
-                                    ToolTip="{DynamicResource Str_Gpu_108}"
-                                    AutomationProperties.Name="{DynamicResource Str_Gpu_068}">
-                                <TextBlock Text="{DynamicResource Str_Gpu_068}" Foreground="White"/>
-                            </Button>
-                            <Button x:Name="ClockRevertButton" Content="{DynamicResource Str_Gpu_069}" Click="RevertClock_Click"
-                                    Style="{StaticResource GpuChipButton}"
-                                    ToolTip="{DynamicResource Str_Gpu_109}"/>
-                            <TextBlock Text="{DynamicResource Str_Gpu_044}" Style="{StaticResource MutedText}" FontSize="11.5"
-                                       VerticalAlignment="Center" Margin="10,0,0,0"/>
-                        </WrapPanel>
                     </StackPanel>
                 </Border>
 
