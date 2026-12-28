@@ -116,6 +116,17 @@ public sealed partial class CurveGraph : UserControl
     /// <summary>Etiqueta opcional de la línea horizontal.</summary>
     public string? MarkerYLabel { get; set; }
 
+    public static readonly DependencyProperty HintTextProperty =
+        DependencyProperty.Register(nameof(HintText), typeof(string), typeof(CurveGraph),
+            new PropertyMetadata(string.Empty));
+
+    /// <summary>Pista compacta bajo el gráfico que cambia con la tecla modificadora pulsada.</summary>
+    public string HintText
+    {
+        get => (string)GetValue(HintTextProperty);
+        set => SetValue(HintTextProperty, value);
+    }
+
     /// <summary>Puntos que se dibujan atenuados (por ejemplo, los que superan un límite).</summary>
     public Func<GraphPoint, bool>? IsPointDimmed { get; set; }
 
@@ -797,10 +808,16 @@ public sealed partial class CurveGraph : UserControl
         {
             case Key.Left:
                 SelectPoint(_selectedIndex - 1);
+                HintText = shift
+                    ? "Seleccionar rango (Shift + flechas): arrastre como grupo"
+                    : "Seleccionar punto anterior";
                 e.Handled = true;
                 break;
             case Key.Right:
                 SelectPoint(_selectedIndex + 1);
+                HintText = shift
+                    ? "Seleccionar rango (Shift + flechas): arrastre como grupo"
+                    : "Seleccionar punto siguiente";
                 e.Handled = true;
                 break;
             case Key.Up:
@@ -825,11 +842,13 @@ public sealed partial class CurveGraph : UserControl
                 UpdateCurveGeometry();
                 PointsChanged?.Invoke(this, EventArgs.Empty);
                 SelectedPointChanged?.Invoke(this, SelectedPoint);
+                HintText = shift ? "Mover curva entera (Shift + flecha)" : "Mover punto un paso";
                 e.Handled = true;
                 break;
             case Key.Escape:
                 if (_dragIndex >= 0) FinishDrag(notify: false);
                 SelectPoint(-1);
+                HintText = "Arrastre un punto para moverlo";
                 e.Handled = true;
                 break;
         }

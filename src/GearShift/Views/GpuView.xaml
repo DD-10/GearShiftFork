@@ -445,10 +445,8 @@
                                                          MarkerY="{Binding GpuLiveFanPercent, Mode=OneWay}"
                                                          MarkerLabel="{Binding GpuTemperatureText, Mode=OneWay}"
                                                          MarkerYLabel="{Binding GpuFanSpeedText, Mode=OneWay}"/>
-                                    <TextBlock Text="{DynamicResource Str_Gpu_023}"
-                                               Style="{StaticResource MutedText}" FontSize="11.5" HorizontalAlignment="Center" Margin="0,4,0,0"/>
-                                    <TextBlock Text="{DynamicResource Str_Gpu_024}"
-                                               Style="{StaticResource MutedText}" FontSize="11.5" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    <TextBlock Text="{Binding HintText, ElementName=FanGraph}"
+                                               Style="{StaticResource MutedText}" FontSize="11.5" HorizontalAlignment="Center" Margin="0,4,0,0" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Grid>
 
@@ -591,9 +589,9 @@
                                                      XTitle="mV" YTitle="MHz"
                                                      LockX="True" AllowAddRemove="False" MaxPoints="64"
                                                      ShowArea="True" ExtendEndsToEdges="True"/>
-                                <TextBlock Text="{DynamicResource Str_Gpu_035}"
+                                <TextBlock Text="{Binding HintText, ElementName=VfGraph}"
                                            Style="{StaticResource MutedText}" FontSize="11.5"
-                                           TextAlignment="Center" Margin="0,5,0,0"/>
+                                           TextAlignment="Center" Margin="0,5,0,0" TextWrapping="Wrap"/>
                                 <TextBlock x:Name="VfStepHint" Style="{StaticResource MutedText}" FontSize="11.5"
                                            TextAlignment="Center" Margin="0,2,0,0" Visibility="Collapsed"/>
                                 <!-- Leyenda de la curva V/F -->
