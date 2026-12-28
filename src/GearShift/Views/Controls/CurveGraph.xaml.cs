@@ -730,6 +730,55 @@ public sealed partial class CurveGraph : UserControl
         if (!IsVisible) FinishDrag();
     }
 
+    private void CurveGraph_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (!IsEditable || _points.Count == 0) return;
+
+        var shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        var ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+
+        switch (e.Key)
+        {
+            case Key.Left:
+                SelectPoint(_selectedIndex - 1);
+                e.Handled = true;
+                break;
+            case Key.Right:
+                SelectPoint(_selectedIndex + 1);
+                e.Handled = true;
+                break;
+            case Key.Up:
+            case Key.Down:
+                if (_selectedIndex < 0 || _selectedIndex >= _points.Count) return;
+                var step = shift ? YStep * 10 : YStep;
+                var delta = e.Key == Key.Up ? step : -step;
+                var point = _points[_selectedIndex];
+                var newY = Math.Clamp(point.Y + delta, YMin, YMax);
+                // Mantener la separación mínima y la monotonía respecto a los vecinos.
+                var lowerY = _selectedIndex > 0 ? _points[_selectedIndex - 1].Y : YMin;
+                var upperY = _selectedIndex < _points.Count - 1 ? _points[_selectedIndex + 1].Y : YMax;
+                if (!LockX)
+                {
+                    // Para la curva del ventilador (Y crece hacia arriba en datos), el
+                    // ventilador no debe bajar al subir la temperatura.
+                    if (_selectedIndex > 0 && newY < _points[_selectedIndex - 1].Y) newY = _points[_selectedIndex - 1].Y;
+                    if (_selectedIndex < _points.Count - 1 && newY > _points[_selectedIndex + 1].Y) newY = _points[_selectedIndex + 1].Y;
+                }
+                newY = Math.Clamp(newY, lowerY, upperY);
+                point.Y = newY;
+                UpdateCurveGeometry();
+                PointsChanged?.Invoke(this, EventArgs.Empty);
+                SelectedPointChanged?.Invoke(this, SelectedPoint);
+                e.Handled = true;
+                break;
+            case Key.Escape:
+                if (_dragIndex >= 0) FinishDrag(notify: false);
+                SelectPoint(-1);
+                e.Handled = true;
+                break;
+        }
+    }
+
     /// <summary>Termina el arrastre de forma idempotente y libera siempre la captura.</summary>
     private void FinishDrag(bool notify = true)
     {
