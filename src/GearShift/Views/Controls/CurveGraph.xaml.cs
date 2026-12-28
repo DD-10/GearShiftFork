@@ -136,6 +136,21 @@ public sealed partial class CurveGraph : UserControl
     /// <summary>Se dispara cuando cambia el punto seleccionado (o se deselecciona).</summary>
     public event EventHandler<GraphPoint?>? SelectedPointChanged;
 
+    /// <summary>El usuario pidió editar el valor del punto seleccionado (Enter).</summary>
+    public event EventHandler<GraphPoint?>? ValueEditRequested;
+
+    /// <summary>El usuario pidió editar un offset para toda la curva (Shift + Enter).</summary>
+    public event EventHandler? OffsetEditRequested;
+
+    /// <summary>El usuario pidió aplanar todo a la derecha del punto seleccionado (Space).</summary>
+    public event EventHandler<int>? FlattenRightRequested;
+
+    /// <summary>El usuario pidió bloquear/desbloquear el punto seleccionado (L).</summary>
+    public event EventHandler<int>? LockToggleRequested;
+
+    /// <summary>El usuario pidió aplicar la curva (Ctrl + Enter).</summary>
+    public event EventHandler? ApplyRequested;
+
     public CurveGraph() => InitializeComponent();
 
     public int SelectedIndex => _selectedIndex;
@@ -849,6 +864,52 @@ public sealed partial class CurveGraph : UserControl
                 if (_dragIndex >= 0) FinishDrag(notify: false);
                 SelectPoint(-1);
                 HintText = "Arrastre un punto para moverlo";
+                e.Handled = true;
+                break;
+            case Key.Enter:
+                if (ctrl)
+                {
+                    HintText = "Aplicar curva (Ctrl + Enter)";
+                    ApplyRequested?.Invoke(this, EventArgs.Empty);
+                }
+                else if (shift)
+                {
+                    HintText = "Escribir offset para toda la curva";
+                    OffsetEditRequested?.Invoke(this, EventArgs.Empty);
+                }
+                else if (_selectedIndex >= 0 && _selectedIndex < _points.Count)
+                {
+                    HintText = "Escribir valor para el punto seleccionado";
+                    ValueEditRequested?.Invoke(this, SelectedPoint);
+                }
+                else
+                {
+                    HintText = "Seleccione un punto para editar su valor";
+                }
+                e.Handled = true;
+                break;
+            case Key.Space:
+                if (_selectedIndex >= 0 && _selectedIndex < _points.Count)
+                {
+                    HintText = "Aplanar todo a la derecha del punto seleccionado";
+                    FlattenRightRequested?.Invoke(this, _selectedIndex);
+                }
+                else
+                {
+                    HintText = "Seleccione un punto para aplanar a su derecha";
+                }
+                e.Handled = true;
+                break;
+            case Key.L:
+                if (_selectedIndex >= 0 && _selectedIndex < _points.Count)
+                {
+                    HintText = "Bloquear/desbloquear punto de voltaje seleccionado";
+                    LockToggleRequested?.Invoke(this, _selectedIndex);
+                }
+                else
+                {
+                    HintText = "Seleccione un punto para bloquear su voltaje";
+                }
                 e.Handled = true;
                 break;
         }

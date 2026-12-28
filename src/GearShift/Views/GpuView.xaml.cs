@@ -97,7 +97,15 @@ public partial class GpuView : UserControl, IPageActions
         {
             FanGraph.PointsChanged += FanGraph_PointsChanged;
             FanGraph.SelectedPointChanged += FanGraph_SelectedPointChanged;
+            FanGraph.ValueEditRequested += FanGraph_ValueEditRequested;
+            FanGraph.FlattenRightRequested += FanGraph_FlattenRightRequested;
+            FanGraph.ApplyRequested += FanGraph_ApplyRequested;
             VfGraph.PointsChanged += VfGraph_PointsChanged;
+            VfGraph.ValueEditRequested += VfGraph_ValueEditRequested;
+            VfGraph.OffsetEditRequested += VfGraph_OffsetEditRequested;
+            VfGraph.FlattenRightRequested += VfGraph_FlattenRightRequested;
+            VfGraph.LockToggleRequested += VfGraph_LockToggleRequested;
+            VfGraph.ApplyRequested += VfGraph_ApplyRequested;
             _hooksAttached = true;
         }
         if (!_vmHooked && Vm is { } vm)
@@ -343,6 +351,63 @@ public partial class GpuView : UserControl, IPageActions
 
     private void FanGraph_SelectedPointChanged(object? sender, CurveGraph.GraphPoint? point)
         => _selectedFanIndex = point?.Tag is int i && Vm?.GpuFanCurveEnabled == true ? i : -1;
+
+    private void FanGraph_ValueEditRequested(object? sender, CurveGraph.GraphPoint? point)
+    {
+        if (Vm is null || point is null) return;
+        FanGraph.HintText = $"Editar valor del punto: {point.X:0} °C → {point.Y:0} %";
+    }
+
+    private void FanGraph_FlattenRightRequested(object? sender, int index)
+    {
+        if (Vm is null || index < 0 || index >= Vm.GpuFanPoints.Count) return;
+        var flattenTo = Vm.GpuFanPoints[index].FanPercent;
+        for (var i = index + 1; i < Vm.GpuFanPoints.Count; i++)
+            Vm.GpuFanPoints[i].FanPercent = flattenTo;
+        Vm.GpuFanPointsEditedFromText();
+        EnforceFanCurveConstraints();
+        SyncFanGraph();
+    }
+
+    private void FanGraph_ApplyRequested(object? sender, EventArgs e)
+    {
+        if (Vm is { } vm) _ = vm.ApplyFanCurveNowAsync();
+    }
+
+    private void VfGraph_ValueEditRequested(object? sender, CurveGraph.GraphPoint? point)
+    {
+        if (point is null) return;
+        VfGraph.HintText = $"Editar valor: {point.X:0} mV → {point.Y:0} MHz";
+    }
+
+    private void VfGraph_OffsetEditRequested(object? sender, EventArgs e)
+    {
+        VfGraph.HintText = "Escribir offset global para toda la curva V/F";
+    }
+
+    private void VfGraph_FlattenRightRequested(object? sender, int index)
+    {
+        if (Vm is null || index < 0 || index >= _vfControlPoints.Count) return;
+        var flattenTo = _vfControlPoints[index].FrequencyMhz;
+        for (var i = index + 1; i < _vfControlPoints.Count; i++)
+            _vfControlPoints[i].FrequencyMhz = flattenTo;
+        Vm.SetGpuVfManualEdited(true);
+        Vm.SetGpuVfControlPoints(_vfControlPoints);
+        RedrawVfGraph();
+        UpdateControlStates();
+        UpdateVfStatusText();
+    }
+
+    private void VfGraph_LockToggleRequested(object? sender, int index)
+    {
+        // Bloquear/desbloquear punto de voltaje (NVAPI no expide esta opción en todas las GPUs).
+        VfGraph.HintText = "Bloqueo de punto no soportado por el controlador actual.";
+    }
+
+    private void VfGraph_ApplyRequested(object? sender, EventArgs e)
+    {
+        if (Vm is { } vm) _ = vm.ApplyGpuVfCurveAsync(Vm.Settings.GpuVfTargets);
+    }
 
     private void NumericOnly_PreviewTextInput(object sender, TextCompositionEventArgs e)
         => e.Handled = e.Text.Any(c => !char.IsDigit(c) && c != '-');
