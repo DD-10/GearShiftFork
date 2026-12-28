@@ -202,16 +202,26 @@ public partial class GpuView : UserControl, IPageActions
             if (!manualMode) _selectedFanIndex = -1;
             FanGraph.SetPoints(manualMode ? _manualFanPoints : Enumerable.Empty<CurveGraph.GraphPoint>());
 
-            // La línea se dibuja con la curva aplicada: muestra el mínimo del 30 % y la
-            // corrección de puntos descendentes, para que nada cambie sin verse.
+            // La línea se dibuja con el comportamiento efectivo exacto (FanCurvePolicy.
+            // EffectiveCurve): mínimo del 30 % desde 55 °C evaluado por temperatura, 100 %
+            // forzado desde 83 °C y detención de la curva a 90 °C. Así la gráfica muestra
+            // lo que el controlador hace de verdad, no solo los puntos del usuario.
             FanGraph.SetPreviewCurve(manualMode
-                ? FanCurvePolicy.Applied(
+                ? FanCurvePolicy.EffectiveCurve(
                         Vm.GpuFanPoints.Select(p => new GpuFanPoint(p.TemperatureC, p.FanPercent)).ToList(),
                         Vm.GpuFanMinimumFloor,
-                        FanMinPercent())
+                        FanMinPercent(),
+                        (int)Math.Ceiling(FanGraph.XMin))
                     .Select(p => new CurveGraph.GraphPoint(p.TemperatureC, p.FanPercent))
                     .ToList()
                 : null);
+
+            // A 90 °C la curva se detiene y el ventilador vuelve al automático del
+            // controlador: se marca el límite para que no parezca que la curva manda más allá.
+            FanGraph.MarkerX = manualMode ? FanCurvePolicy.ThermalEmergencyC : double.NaN;
+            FanGraph.MarkerLabel = manualMode
+                ? L.Tr("{0} °C · curva detenida · automático del controlador", FanCurvePolicy.ThermalEmergencyC)
+                : null;
             HookFanPointNotifications();
         }
         finally { _syncingGraph = false; }
@@ -616,9 +626,12 @@ public partial class GpuView : UserControl, IPageActions
     {
         if (Vm is null || (sender as Button)?.DataContext is not GpuVfControlPoint point) return;
         var direction = (sender as Button)?.Tag?.ToString();
-        var step = direction == "1" ? VfFrequencyStepMhz : -VfFrequencyStepMhz;
+        // El paso real lo impone la rejilla de la GPU detectada (p. ej. 15 MHz); el valor
+        // por defecto solo se usa si la curva aún no reporta un paso reconocible.
+        var stepMhz = VfFrequencyStep > 1 ? VfFrequencyStep : VfFrequencyStepMhz;
+        var delta = direction == "1" ? stepMhz : -stepMhz;
         var (minFrequency, maxFrequency) = GpuVfCurveMath.GetFrequencyLimits(_vfBase.Values);
-        var frequency = Math.Clamp(point.FrequencyMhz + step, minFrequency, maxFrequency);
+        var frequency = Math.Clamp(point.FrequencyMhz + delta, minFrequency, maxFrequency);
         point.FrequencyMhz = GpuVfCurveMath.SnapDeltaToStep(
             frequency, point.BaseFrequencyMhz, VfFrequencyStep);
 

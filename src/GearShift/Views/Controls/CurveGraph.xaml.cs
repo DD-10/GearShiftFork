@@ -341,28 +341,32 @@ public sealed partial class CurveGraph : UserControl
     /// <summary>
     /// Puntos del trazo principal. Si hay una curva de vista previa se usa esa (la que se
     /// aplicará realmente); durante un arrastre se usan los tiradores para que la línea
-    /// siga al puntero sin parpadeos.
+    /// siga al puntero sin parpadeos. La extensión a los bordes se aplica a la curva que
+    /// se dibuja (vista previa o tiradores), no solo a los tiradores: así el trazo ocupa
+    /// todo el eje horizontal aunque la curva del usuario no llegue a los extremos.
     /// </summary>
     private List<GraphPoint> CurveLinePoints()
     {
-        if (_dragIndex < 0 && _preview.Count > 1) return _preview;
-        return DrawablePoints();
+        var source = _dragIndex < 0 && _preview.Count > 1 ? _preview : _points;
+        return ExtendEndsToEdges ? ExtendEnds(source, XMin, XMax) : new List<GraphPoint>(source);
     }
 
     /// <summary>
-    /// Puntos dibujados. Con ExtendEndsToEdges se añaden dos puntos virtuales en los bordes
-    /// con la Y de los extremos; los puntos editables conservan sus coordenadas reales.
+    /// Añade puntos virtuales en los bordes con la Y de los extremos (solo dibujo: los
+    /// puntos editables conservan sus coordenadas reales). Es idempotente: si la curva ya
+    /// llega a un borde, no se añade nada en ese lado. Refleja el comportamiento real,
+    /// que se mantiene plano fuera del rango de los puntos (PercentAt acota).
     /// </summary>
-    private List<GraphPoint> DrawablePoints()
+    internal static List<GraphPoint> ExtendEnds(IReadOnlyList<GraphPoint> source, double xMin, double xMax)
     {
-        if (!ExtendEndsToEdges || _points.Count == 0) return _points;
+        if (source.Count == 0) return new List<GraphPoint>();
 
-        var points = new List<GraphPoint>(_points.Count + 2);
-        var first = _points[0];
-        var last = _points[^1];
-        if (first.X > XMin) points.Add(new GraphPoint(XMin, first.Y, first.Tag));
-        points.AddRange(_points);
-        if (last.X < XMax) points.Add(new GraphPoint(XMax, last.Y, last.Tag));
+        var points = new List<GraphPoint>(source.Count + 2);
+        var first = source[0];
+        var last = source[^1];
+        if (first.X > xMin) points.Add(new GraphPoint(xMin, first.Y, first.Tag));
+        points.AddRange(source);
+        if (last.X < xMax) points.Add(new GraphPoint(xMax, last.Y, last.Tag));
         return points;
     }
 

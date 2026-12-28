@@ -765,6 +765,12 @@ Inicio rápido desactivado. Se aplicará en el próximo apagado.	Fast Startup di
 Integridad de memoria desactivada. Reinicia Windows para aplicarlo.	Memory integrity disabled. Restart Windows to apply it.
 Interrupt Policy actualizado para {0} (reinicia para aplicar cambios de IRQ).	Interrupt Policy updated for {0} (restart to apply IRQ changes).
 La GPU no expone control manual del ventilador.	The GPU does not expose manual fan control.
+{0} °C · curva detenida · automático del controlador	{0} °C · curve stopped · controller automatic
+[GPU] Interfaces de ventilador de {0}: ClientFanCoolers={1}, clásica={2}.	[GPU] Fan control interfaces of {0}: ClientFanCoolers={1}, classic={2}.
+disponible	available
+no disponible	not available
+Esta GPU o el controlador no exponen la curva V/F; usa los relojes y el ventilador.	This GPU or driver does not expose the V/F curve; use the clocks and fan controls instead.
+Desplazamientos aplicados y verificados: núcleo {0:+0;-0;0} MHz, memoria {1:+0;-0;0} MHz. Voltaje omitido: esta GPU/controlador no expone voltaje configurable.	Offsets applied and verified: core {0:+0;-0;0} MHz, memory {1:+0;-0;0} MHz. Voltage omitted: this GPU/driver does not expose configurable voltage.
 La GPU no tiene valores aplicados ni línea base guardada.	The GPU has no applied values or saved baseline.
 La carpeta elegida no existe.	The selected folder does not exist.
 La carpeta elegida ya es la carpeta de datos actual.	The selected folder is already the current data folder.
@@ -1138,6 +1144,7 @@ Regla guardada: se aplicará cada vez que {0} se abra.	Rule saved: it will be ap
 Regla «{0}» guardada para {1} (el proceso actual rechazó cambio directo).	Rule «{0}» saved for {1} (the current process rejected the direct change).
 Reiniciando el Explorador...	Restarting Explorer...
 Relojes y voltaje aplicados	Clocks and voltage applied
+Relojes aplicados; voltaje no configurable en esta GPU	Clocks applied; voltage not configurable on this GPU
 Relojes y voltaje restaurados al estado guardado.	Clocks and voltage restored to saved state.
 Relojes y voltaje revertidos	Clocks and voltage reverted
 Resolución de temporizador global activada. Requiere reinicio.	Global timer resolution enabled. Requires restart.

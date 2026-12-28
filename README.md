@@ -15,7 +15,7 @@ Most Windows optimizers are black boxes: they apply changes, leave clutter behin
 - **Reversible by design** — Every tweak saves the previous state before changing anything. You can roll back any change individually, or restore everything at uninstall.
 - **Guided setup** — Three adjustment levels (Daily, Gamer, Enthusiast) apply safe tweaks and Debloat cleanup in a single step, with an optional background engine at the end.
 - **Two clean editions** — Use the **portable** ZIP (no installation, no resident engine, everything stays in one folder) or the **installer** (Program Files, background engine, optional startup with Windows).
-- **NVIDIA GPU tuning** — Real NVAPI telemetry, fan curves with hysteresis, and V/F curve editing with safety guards (manual fan control is locked on laptops).
+- **NVIDIA GPU tuning** — Real NVAPI telemetry, fan curves with hysteresis, and V/F curve editing with safety guards (manual fan control is locked on laptops). Compatible with GeForce GTX 900, GTX 1000, GTX 16 series, and RTX: the fan-control interface is selected automatically per generation, and features the driver does not expose (voltage rails, V/F curve) degrade gracefully with a clear message instead of blocking the rest of the settings.
 - **Smart cleanup** — RAM optimization that protects active games, never touches the compositor, audio, shell, or your active window.
 - **Turbo mode** — Boost the game you're playing right now with CPU, I/O, and EcoQoS priority adjustments.
 
@@ -75,7 +75,7 @@ Interface available in Spanish and English. Switch instantly in **Settings → I
 - Windows 10 or Windows 11 (64-bit)
 - .NET 11 runtime (bundled with the installer, self-contained)
 - Administrator privileges (required for most tweaks)
-- For NVIDIA GPU control: NVIDIA driver with NVAPI support
+- For NVIDIA GPU control: NVIDIA driver with NVAPI support (GeForce GTX 900, GTX 10, GTX 16 series, and RTX; per-generation capability probing follows the official NVAPI reference)
 - On laptops, manual fan control is locked for safety
 
 ## Building from source

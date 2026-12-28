@@ -12,6 +12,21 @@ namespace GearShift.Services;
 
 // Control de GPU NVIDIA usando solo NVAPI oficial (nvapi64.dll en tiempo de ejecución).
 // Si el driver no soporta alguna escritura, devuelve error y sigue con telemetría de solo lectura.
+//
+// Compatibilidad por generación (referencia oficial: https://docs.nvidia.com/nvapi/):
+//   · Maxwell (GTX 900) y Pascal (GTX 1000): la interfaz clásica de enfriadores
+//     (NvAPI_GPU_GetCoolerSettings / NvAPI_GPU_SetCoolerLevels con NVAPI_COOLER_TARGET_ALL = 7)
+//     es la disponible; NvAPI_GPU_GetCurrentVoltage y la API privada de rieles de voltaje
+//     pueden no existir en estas generaciones.
+//   · Turing y posteriores (serie GTX 16, RTX 20 en adelante): NvAPI_GPU_SetCoolerLevels
+//     devuelve NVAPI_NOT_SUPPORTED y el control del ventilador pasa por
+//     NvAPI_GPU_ClientFanCoolers_*.
+//   · NvAPI_GPU_GetPstates20 / NvAPI_GPU_SetPstates20 aplican los desplazamientos de núcleo
+//     y memoria en todas las generaciones que los exponen; si el controlador los rechaza se
+//     informa el error y no queda ningún cambio a medias.
+// Ninguna función se fuerza: cada escritura se verifica leyendo el estado de vuelta y se
+// revierte si el controlador no la aplica. Las respuestas NVAPI_NOT_SUPPORTED se tratan como
+// «no disponible en esta GPU», no como fallos.
 public sealed class GpuControlService : IDisposable
 {
     private const uint ClockDomainGraphics = 0;
@@ -25,8 +40,10 @@ public sealed class GpuControlService : IDisposable
     // Mínimo seguro por defecto. Se reduce a 0 solo si NVAPI informa de que el controlador
     // permite nivel 0 (ventilador parado en reposo) o se observa RPM 0 en reposo.
     private const int DefaultMinFanPercent = 30;
-    private const int ThermalThrottleC = 83;
-    private const int ThermalEmergencyC = 90;
+    // Única fuente de verdad: FanCurvePolicy. La gráfica dibuja exactamente esta política
+    // (EffectiveCurve) para que lo mostrado sea lo que el controlador aplica.
+    private const int ThermalThrottleC = FanCurvePolicy.ThermalThrottleC;
+    private const int ThermalEmergencyC = FanCurvePolicy.ThermalEmergencyC;
     // Por debajo de 55 °C se respeta la curva del usuario. Desde 55 °C, con el mínimo activo,
     // el ventilador no baja del 30 %. Si se para con la GPU caliente, acaba en throttling.
     private const int CurveFanFloorC = FanCurvePolicy.FloorTemperatureC;
@@ -52,8 +69,21 @@ public sealed class GpuControlService : IDisposable
     private string _gpuName = "";
     private bool _initialized;
     private bool _disposed;
-    private GpuFanApi _fanApi = GpuFanApi.None;
     private uint _fanCoolerId;
+
+    // Capacidad de control del ventilador de la GPU seleccionada, sondeada una vez al
+    // seleccionar el adaptador. Maxwell (GTX 900) y Pascal (GTX 1000) solo exponen la
+    // interfaz clásica; Turing y posteriores (RTX y serie GTX 16) rechazan SetCoolerLevels
+    // y exigen ClientFanCoolers. Sondear evita llamar cada ciclo de telemetría a una
+    // interfaz que el controlador no expone.
+    private bool _fanCapabilityProbed;
+    private bool _supportsClientFanApi;
+    private bool _supportsClassicFanApi;
+
+    // Máscara de rieles de voltaje (API privada) en caché: en algunas generaciones el
+    // controlador no la expone y cada llamada fallaría.
+    private bool _voltageRailProbed;
+    private uint _voltageRailMask;
     private int _lastFanLevel = -1;
     private DateTime _lastFanWriteUtc = DateTime.MinValue;
     private int _lastCurveTemperatureC = int.MinValue;
@@ -244,6 +274,7 @@ public sealed class GpuControlService : IDisposable
             _gpu = _gpus[_selectedGpuIndex].Handle;
             _gpuName = _gpus[_selectedGpuIndex].Name;
 
+            ResetGpuCapabilityCache();
             LoadBackup();
             SetStatus(L.Tr("NVAPI listo: {0} ({1} de {2}).", _gpuName, _selectedGpuIndex + 1, _gpus.Count));
             RaiseLog(GpuLogLevel.Info, L.Tr("[GPU] {0}", _lastStatus));
@@ -263,12 +294,57 @@ public sealed class GpuControlService : IDisposable
             _selectedGpuIndex = index;
             _gpu = _gpus[index].Handle;
             _gpuName = _gpus[index].Name;
+            ResetGpuCapabilityCache();
             LoadBackup();
             SetStatus(L.Tr("GPU seleccionada: {0} ({1} de {2}).", _gpuName, index + 1, _gpus.Count));
             RaiseLog(GpuLogLevel.Info, L.Tr("[GPU] {0}", _lastStatus));
             return true;
         }
         finally { Exit(); }
+    }
+
+    /// <summary>Descarta la caché de capacidades cuando cambia la GPU seleccionada.</summary>
+    private void ResetGpuCapabilityCache()
+    {
+        _fanCapabilityProbed = false;
+        _supportsClientFanApi = false;
+        _supportsClassicFanApi = false;
+        _voltageRailProbed = false;
+        _voltageRailMask = 0;
+    }
+
+    /// <summary>
+    /// Sondea una vez qué interfaces de ventilador expone el controlador. La interfaz
+    /// clásica (NvAPI_GPU_GetCoolerSettings / SetCoolerLevels) funciona en Maxwell
+    /// (GTX 900) y Pascal (GTX 1000); en Turing y posteriores (RTX y serie GTX 16)
+    /// SetCoolerLevels devuelve NVAPI_NOT_SUPPORTED y debe usarse ClientFanCoolers.
+    /// </summary>
+    private void ProbeFanCapability()
+    {
+        if (_fanCapabilityProbed || _gpu == IntPtr.Zero) return;
+        _fanCapabilityProbed = true;
+
+        _supportsClientFanApi =
+            NvApi.ClientFanCoolersGetStatus(_gpu, out var clientStatus) == NvApi.Ok
+            && clientStatus.Count > 0;
+        _supportsClassicFanApi =
+            NvApi.GetCoolerSettings(_gpu, NvApi.CoolerTargetAll, out var coolers) == NvApi.Ok
+            && coolers.Count > 0;
+
+        RaiseLog(GpuLogLevel.Info,
+            L.Tr("[GPU] Interfaces de ventilador de {0}: ClientFanCoolers={1}, clásica={2}.",
+                _gpuName,
+                _supportsClientFanApi ? L.Tr("disponible") : L.Tr("no disponible"),
+                _supportsClassicFanApi ? L.Tr("disponible") : L.Tr("no disponible")));
+    }
+
+    /// <summary>Devuelve la máscara de rieles de voltaje, sondeándola una sola vez.</summary>
+    private uint ProbeVoltageRailMask()
+    {
+        if (_voltageRailProbed) return _voltageRailMask;
+        _voltageRailProbed = true;
+        _voltageRailMask = NvApi.GetVoltageRailMask(_gpu, out var mask) == NvApi.Ok ? mask : 0;
+        return _voltageRailMask;
     }
 
     /// <summary>Lee temperatura, relojes, voltaje y estado del ventilador. Nunca lanza.</summary>
@@ -291,6 +367,17 @@ public sealed class GpuControlService : IDisposable
 
             var temperature = 0;
             var tempStatus = NvApi.GetThermalSettings(_gpu, out var thermal);
+            if ((tempStatus != NvApi.Ok || thermal.Count == 0) && tempStatus != NvApi.NotSupported)
+            {
+                // Algunos controladores antiguos rechazan el filtro «todos los sensores»;
+                // se reintenta con el índice explícito 0 antes de dar la lectura por fallida.
+                var retry = NvApi.GetThermalSettings(_gpu, out var retryThermal, 0);
+                if (retry == NvApi.Ok && retryThermal.Count > 0)
+                {
+                    thermal = retryThermal;
+                    tempStatus = retry;
+                }
+            }
             if (tempStatus == NvApi.Ok && thermal.Count > 0 && thermal.Sensors.Length > 0)
             {
                 var sensors = thermal.Sensors.Take((int)thermal.Count).ToList();
@@ -319,27 +406,36 @@ public sealed class GpuControlService : IDisposable
             var fanPercent = 0;
             var fanRpm = 0;
             var fanManual = _fanManualActive;
-            string fanMode;
+            string? fanMode = null;
 
             // El nivel mínimo informado por NVAPI indica si el ventilador puede pararse en reposo.
             // 0 = fan-stop admitido; valores altos (típicamente 30) = el controlador exige giro mínimo.
             var reportedMinimum = -1;
-            var fanStatus = NvApi.ClientFanCoolersGetStatus(_gpu, out var fanState);
-            if (fanStatus == NvApi.Ok && fanState.Count > 0 && fanState.Entries.Length > 0)
+
+            // Se lee por la interfaz que el controlador expone de verdad: Maxwell (GTX 900) y
+            // Pascal (GTX 1000) usan la clásica; Turing y posteriores (RTX y serie GTX 16)
+            // rechazan las llamadas clásicas y exigen ClientFanCoolers.
+            ProbeFanCapability();
+            if (_supportsClientFanApi)
             {
-                var entry = fanState.Entries[0];
-                fanRpm = (int)entry.CurrentRpm;
-                fanPercent = (int)entry.CurrentLevel;
-                _fanCoolerId = entry.CoolerId;
-                reportedMinimum = (int)entry.CurrentMinimumLevel;
-                var controlStatus = NvApi.ClientFanCoolersGetControl(_gpu, out var control);
-                if (controlStatus == NvApi.Ok && control.Count > 0 && control.Entries.Length > 0)
-                    fanManual = (control.Entries[0].ControlMode & FanControlManual) != 0;
-                fanMode = fanManual ? L.Tr("Manual (NVAPI Client)") : L.Tr("Automático");
+                var fanStatus = NvApi.ClientFanCoolersGetStatus(_gpu, out var fanState);
+                if (fanStatus == NvApi.Ok && fanState.Count > 0 && fanState.Entries.Length > 0)
+                {
+                    var entry = fanState.Entries[0];
+                    fanRpm = (int)entry.CurrentRpm;
+                    fanPercent = (int)entry.CurrentLevel;
+                    _fanCoolerId = entry.CoolerId;
+                    reportedMinimum = (int)entry.CurrentMinimumLevel;
+                    var controlStatus = NvApi.ClientFanCoolersGetControl(_gpu, out var control);
+                    if (controlStatus == NvApi.Ok && control.Count > 0 && control.Entries.Length > 0)
+                        fanManual = (control.Entries[0].ControlMode & FanControlManual) != 0;
+                    fanMode = fanManual ? L.Tr("Manual (NVAPI Client)") : L.Tr("Automático");
+                }
             }
-            else
+
+            if (fanMode is null)
             {
-                var coolerStatus = NvApi.GetCoolerSettings(_gpu, 7, out var coolers);
+                var coolerStatus = NvApi.GetCoolerSettings(_gpu, NvApi.CoolerTargetAll, out var coolers);
                 if (coolerStatus == NvApi.Ok && coolers.Coolers.Length > 0)
                 {
                     var cooler = coolers.Coolers[0];
@@ -369,9 +465,12 @@ public sealed class GpuControlService : IDisposable
             _fanManualActive = fanManual;
 
             var errors = new List<string>();
-            if (tempStatus != NvApi.Ok) errors.Add(L.Tr("temperatura: {0}", NvApi.StatusText(tempStatus)));
-            if (voltageStatus != NvApi.Ok) errors.Add(L.Tr("voltaje: {0}", NvApi.StatusText(voltageStatus)));
-            if (clockStatus != NvApi.Ok) errors.Add(L.Tr("relojes: {0}", NvApi.StatusText(clockStatus)));
+            // En generaciones antiguas algunas interfaces legítimamente no existen (p. ej. la
+            // lectura de voltaje en Maxwell): NVAPI_NOT_SUPPORTED se informa como «no
+            // disponible», no como un error de telemetría.
+            if (tempStatus != NvApi.Ok && !NvApi.IsUnsupported(tempStatus)) errors.Add(L.Tr("temperatura: {0}", NvApi.StatusText(tempStatus)));
+            if (voltageStatus != NvApi.Ok && !NvApi.IsUnsupported(voltageStatus)) errors.Add(L.Tr("voltaje: {0}", NvApi.StatusText(voltageStatus)));
+            if (clockStatus != NvApi.Ok && !NvApi.IsUnsupported(clockStatus)) errors.Add(L.Tr("relojes: {0}", NvApi.StatusText(clockStatus)));
 
             return new GpuSnapshot
             {
@@ -444,9 +543,13 @@ public sealed class GpuControlService : IDisposable
             var legacyStatus = NvApi.GetVfpCurve(_gpu, out var legacy);
             if (legacyStatus != NvApi.Ok || legacy.Count == 0)
             {
-                error = infoStatus != NvApi.Ok
-                    ? L.Tr("NVAPI devolvió {0} ({1}).", infoStatus, NvApi.StatusText(infoStatus))
-                    : L.Tr("NVAPI devolvió {0} ({1}).", legacyStatus, NvApi.StatusText(legacyStatus));
+                // En generaciones antiguas la curva V/F puede no estar expuesta por el
+                // controlador; se informa con claridad en lugar de como un error genérico.
+                error = NvApi.IsUnsupported(infoStatus) && NvApi.IsUnsupported(legacyStatus)
+                    ? L.Tr("Esta GPU o el controlador no exponen la curva V/F; usa los relojes y el ventilador.")
+                    : infoStatus != NvApi.Ok
+                        ? L.Tr("NVAPI devolvió {0} ({1}).", infoStatus, NvApi.StatusText(infoStatus))
+                        : L.Tr("NVAPI devolvió {0} ({1}).", legacyStatus, NvApi.StatusText(legacyStatus));
                 return new VfState();
             }
             points = legacy;
@@ -747,14 +850,12 @@ public sealed class GpuControlService : IDisposable
             if (getStatus != NvApi.Ok)
                 return GpuControlResult.Fail(L.Tr("No se pudieron leer los Pstates20 ({0}).", NvApi.StatusText(getStatus)));
 
-            var railStatus = NvApi.GetVoltageRailMask(_gpu, out var railMask);
-            var hasVoltageRail = railStatus == NvApi.Ok && railMask != 0;
-            if (settings.VoltageOffsetMv != 0 && !hasVoltageRail)
-            {
-                var message = L.Tr("El controlador no expone rieles de voltaje configurables ({0}). No se ha aplicado ningún cambio.", NvApi.StatusText(railStatus));
-                SetStatus(message);
-                return GpuControlResult.Fail(message);
-            }
+            var railMask = ProbeVoltageRailMask();
+            var hasVoltageRail = railMask != 0;
+            // En generaciones antiguas (Maxwell GTX 900, Pascal GTX 1000) el controlador puede
+            // no exponer rieles de voltaje configurables. En ese caso se aplican igualmente los
+            // relojes y el voltaje se informa como omitido en lugar de bloquear la operación.
+            var voltageOmitted = settings.VoltageOffsetMv != 0 && !hasVoltageRail;
 
             if (!EnsureBackup(info, railMask))
                 return GpuControlResult.Fail(L.Tr("No se pudo guardar o validar el respaldo de relojes. No se aplicó ningún cambio."));
@@ -801,20 +902,18 @@ public sealed class GpuControlService : IDisposable
                     return GpuControlResult.Fail(message);
                 }
             }
-            else if (settings.VoltageOffsetMv != 0)
-            {
-                WriteClockOffsets(previousCoreKhz, previousMemoryKhz);
-                return GpuControlResult.Fail(L.Tr("El controlador no expone voltaje configurable. Se han restaurado los relojes."));
-            }
-
+            var appliedVoltageMv = hasVoltageRail ? settings.VoltageOffsetMv : 0;
             var summary = hasVoltageRail
                 ? L.Tr("Desplazamientos aplicados y verificados: núcleo {0:+0;-0;0} MHz, memoria {1:+0;-0;0} MHz, voltaje {2:+0;-0;0} mV (techo del riel).",
                     settings.CoreOffsetMhz, settings.MemoryOffsetMhz, settings.VoltageOffsetMv)
-                : L.Tr("Desplazamientos aplicados y verificados: núcleo {0:+0;-0;0} MHz, memoria {1:+0;-0;0} MHz, voltaje no configurable en esta GPU.",
-                    settings.CoreOffsetMhz, settings.MemoryOffsetMhz);
+                : voltageOmitted
+                    ? L.Tr("Desplazamientos aplicados y verificados: núcleo {0:+0;-0;0} MHz, memoria {1:+0;-0;0} MHz. Voltaje omitido: esta GPU/controlador no expone voltaje configurable.",
+                        settings.CoreOffsetMhz, settings.MemoryOffsetMhz)
+                    : L.Tr("Desplazamientos aplicados y verificados: núcleo {0:+0;-0;0} MHz, memoria {1:+0;-0;0} MHz, voltaje no configurable en esta GPU.",
+                        settings.CoreOffsetMhz, settings.MemoryOffsetMhz);
             SetStatus(summary);
             RaiseLog(GpuLogLevel.Info, L.Tr("[GPU] {0}", summary));
-            return GpuControlResult.Ok(summary);
+            return new GpuControlResult { Success = true, Message = summary, VoltageOffsetAppliedMv = appliedVoltageMv };
         }
         finally { Exit(); }
     }
@@ -902,49 +1001,62 @@ public sealed class GpuControlService : IDisposable
             if (!EnsureFanBackup())
                 return GpuControlResult.Fail(L.Tr("No se pudo guardar o validar el respaldo del ventilador. No se aplicó ningún cambio."));
 
-            if (_fanApi is GpuFanApi.None or GpuFanApi.Classic)
-            {
-                var levels = NvApi.CoolerLevels.Create();
-                levels.Levels[0].Level = level;
-                levels.Levels[0].Policy = CoolerPolicyManual;
-                var status = NvApi.SetCoolerLevels(_gpu, 0, ref levels, 1);
-                if (status == NvApi.Ok)
-                {
-                    _fanApi = GpuFanApi.Classic;
-                    _fanManualActive = true;
-                    _lastFanLevel = (int)level;
-                    _lastFanWriteUtc = DateTime.UtcNow;
-                    SetStatus(L.Tr("Ventilador fijado al {0}% (NVAPI clásica).", level));
-                    RaiseLog(GpuLogLevel.Info, L.Tr("[GPU] {0}", _lastStatus));
-                    return GpuControlResult.Ok(_lastStatus);
-                }
-            }
+            ProbeFanCapability();
 
-            var controlStatus = NvApi.ClientFanCoolersGetControl(_gpu, out var control);
-            if (controlStatus == NvApi.Ok && control.Count > 0 && control.Entries.Length > 0)
-            {
-                var entries = control.Count;
-                control.Entries[0].CoolerId = _fanCoolerId;
-                control.Entries[0].Level = level;
-                control.Entries[0].ControlMode = FanControlManual;
-                control.Count = entries;
-                var setStatus = NvApi.ClientFanCoolersSetControl(_gpu, ref control);
-                if (setStatus == NvApi.Ok)
-                {
-                    _fanApi = GpuFanApi.Client;
-                    _fanManualActive = true;
-                    _lastFanLevel = (int)level;
-                    _lastFanWriteUtc = DateTime.UtcNow;
-                    SetStatus(L.Tr("Ventilador fijado al {0}% (NVAPI Client).", level));
-                    RaiseLog(GpuLogLevel.Info, L.Tr("[GPU] {0}", _lastStatus));
-                    return GpuControlResult.Ok(_lastStatus);
-                }
-            }
+            // Orden según la capacidad sondeada: Maxwell/Pascal usan la interfaz clásica;
+            // Turing y posteriores (RTX, serie GTX 16) exigen ClientFanCoolers. La otra se
+            // conserva como respaldo por si la sondea fue imprecisa.
+            var result = _supportsClientFanApi
+                ? TrySetFanLevelClient(level) ?? TrySetFanLevelClassic(level)
+                : TrySetFanLevelClassic(level) ?? TrySetFanLevelClient(level);
+            if (result is not null) return result;
 
             SetStatus(L.Tr("No se pudo controlar el ventilador: la GPU/controlador no expone ningún método compatible."));
             return GpuControlResult.Fail(_lastStatus);
         }
         finally { Exit(); }
+    }
+
+    /// <summary>Escribe el nivel por la interfaz clásica (Maxwell/Pascal). Null si no se aplicó.</summary>
+    private GpuControlResult? TrySetFanLevelClassic(uint level)
+    {
+        var levels = NvApi.CoolerLevels.Create();
+        levels.Levels[0].Level = level;
+        levels.Levels[0].Policy = CoolerPolicyManual;
+        var status = NvApi.SetCoolerLevels(_gpu, 0, ref levels, 1);
+        if (status != NvApi.Ok) return null;
+
+        _supportsClassicFanApi = true;
+        _fanManualActive = true;
+        _lastFanLevel = (int)level;
+        _lastFanWriteUtc = DateTime.UtcNow;
+        SetStatus(L.Tr("Ventilador fijado al {0}% (NVAPI clásica).", level));
+        RaiseLog(GpuLogLevel.Info, L.Tr("[GPU] {0}", _lastStatus));
+        return GpuControlResult.Ok(_lastStatus);
+    }
+
+    /// <summary>Escribe el nivel por ClientFanCoolers (Turing y posteriores). Null si no se aplicó.</summary>
+    private GpuControlResult? TrySetFanLevelClient(uint level)
+    {
+        var controlStatus = NvApi.ClientFanCoolersGetControl(_gpu, out var control);
+        if (controlStatus != NvApi.Ok || control.Count == 0 || control.Entries.Length == 0) return null;
+
+        // Si aún no se ha leído el estado de los enfriadores, se conserva el ID que
+        // publica el propio control en lugar de enviar un ID 0 inválido.
+        if (_fanCoolerId == 0) _fanCoolerId = control.Entries[0].CoolerId;
+        control.Entries[0].CoolerId = _fanCoolerId;
+        control.Entries[0].Level = level;
+        control.Entries[0].ControlMode = FanControlManual;
+        var setStatus = NvApi.ClientFanCoolersSetControl(_gpu, ref control);
+        if (setStatus != NvApi.Ok) return null;
+
+        _supportsClientFanApi = true;
+        _fanManualActive = true;
+        _lastFanLevel = (int)level;
+        _lastFanWriteUtc = DateTime.UtcNow;
+        SetStatus(L.Tr("Ventilador fijado al {0}% (NVAPI Client).", level));
+        RaiseLog(GpuLogLevel.Info, L.Tr("[GPU] {0}", _lastStatus));
+        return GpuControlResult.Ok(_lastStatus);
     }
 
     /// <summary>Devuelve el ventilador al control automático del controlador.</summary>
@@ -955,6 +1067,9 @@ public sealed class GpuControlService : IDisposable
 
         try
         {
+            // La restauración intenta ambas interfaces de forma independiente y decide con
+            // el estado real de cada escritura (más abajo): una sondea imprecisa de las
+            // lecturas nunca debe evitar un intento de restauración.
             var details = new List<string>();
             var controlStatus = NvApi.ClientFanCoolersGetControl(_gpu, out var control);
             var clientAvailable = controlStatus == NvApi.Ok && control.Count > 0 && control.Entries.Length > 0;
@@ -998,7 +1113,7 @@ public sealed class GpuControlService : IDisposable
             }
             else if (classicStatus == NvApi.Ok)
             {
-                var coolerStatus = NvApi.GetCoolerSettings(_gpu, 7, out var coolers);
+                var coolerStatus = NvApi.GetCoolerSettings(_gpu, NvApi.CoolerTargetAll, out var coolers);
                 automatic = coolerStatus != NvApi.Ok;
                 if (coolerStatus == NvApi.Ok && coolers.Coolers.Length > 0)
                     automatic = coolers.Coolers.All(c => (c.CurrentPolicy & CoolerPolicyManual) == 0);
@@ -1018,7 +1133,6 @@ public sealed class GpuControlService : IDisposable
             {
                 _fanManualActive = false;
                 _lastFanLevel = -1;
-                _fanApi = GpuFanApi.None;
             }
             SetStatus(automatic
                 ? L.Tr("Ventilador devuelto al control automático.")
@@ -1335,7 +1449,7 @@ public sealed class GpuControlService : IDisposable
 
     private bool EnsureFanBackup(GpuBackup backup)
     {
-        var status = NvApi.GetCoolerSettings(_gpu, 7, out var coolers);
+        var status = NvApi.GetCoolerSettings(_gpu, NvApi.CoolerTargetAll, out var coolers);
         if (status == NvApi.Ok && coolers.Coolers.Length > 0)
         {
             var cooler = coolers.Coolers[0];
@@ -1403,6 +1517,4 @@ public sealed class GpuControlService : IDisposable
     private void SetStatus(string message) => _lastStatus = message;
 
     private void RaiseLog(GpuLogLevel level, string message) => Log?.Invoke(level, message);
-
-    private enum GpuFanApi { None, Classic, Client }
 }

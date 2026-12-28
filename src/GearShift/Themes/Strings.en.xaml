@@ -251,7 +251,7 @@
     <sys:String x:Key="Str_Gpu_021">FAN RESPONSE</sys:String>
     <sys:String x:Key="Str_Gpu_022">Limited and safe curve</sys:String>
     <sys:String x:Key="Str_Gpu_023">Drag a point to adjust  ·  Points are ordered by temperature</sys:String>
-    <sys:String x:Key="Str_Gpu_024">Dots: your curve  ·  Line: applied curve</sys:String>
+    <sys:String x:Key="Str_Gpu_024">Dots: your settings  ·  Line: what your curve demands (100 % from 83 °C; controller takes over at 90 °C)</sys:String>
     <sys:String x:Key="Str_Gpu_025">Precise editing</sys:String>
     <sys:String x:Key="Str_Gpu_026">Enter exact values. The curve never lowers the fan as temperature rises: values are auto-corrected so it is always safe.</sys:String>
     <sys:String x:Key="Str_Gpu_027">Temp. (°C)</sys:String>
@@ -262,7 +262,7 @@
     <sys:String x:Key="Str_Gpu_032">Real GPU voltages · one point every 25 mV from 450 mV</sys:String>
     <sys:String x:Key="Str_Gpu_033">V/F CURVE</sys:String>
     <sys:String x:Key="Str_Gpu_034">NVAPI reference</sys:String>
-    <sys:String x:Key="Str_Gpu_035">Drag vertically or use ±15 MHz. Each point's voltage is fixed; the voltage limit flattens the curve for undervolting.</sys:String>
+    <sys:String x:Key="Str_Gpu_035">Drag vertically or use the ± buttons (at the GPU's real step). Each point's voltage is fixed; the voltage limit flattens the curve for undervolting.</sys:String>
     <sys:String x:Key="Str_Gpu_036">Control points</sys:String>
     <sys:String x:Key="Str_Gpu_038">mV</sys:String>
     <sys:String x:Key="Str_Gpu_039">MHz</sys:String>

@@ -35,6 +35,10 @@ REQUISITOS
 ----------
 - Windows 10 u 11 (64 bits).
 - Para controlar una GPU NVIDIA: driver con NVAPI y permisos de administrador.
+- Compatible con GeForce GTX 900, GTX 10, serie GTX 16 y RTX: la interfaz de
+  ventilador se elige automaticamente segun la generacion y las funciones que
+  el driver no expone (rieles de voltaje, curva V/F) se omiten con un aviso
+  claro en lugar de bloquear el resto de los ajustes.
 - En portatiles, el control manual del ventilador queda bloqueado por seguridad.
 
 LICENCIA

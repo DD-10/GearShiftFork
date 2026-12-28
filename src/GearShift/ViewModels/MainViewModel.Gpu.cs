@@ -1210,8 +1210,16 @@ public sealed partial class MainViewModel
             AppendLog(L.Tr("[GPU] {0}", result.Message), result.Success ? LogLevel.Success : LogLevel.Error);
             if (result.Success)
             {
-                RecordGpuTuningApplied(offsets.CoreOffsetMhz, offsets.MemoryOffsetMhz, offsets.VoltageOffsetMv);
-                ShowGpuConfirmation("Relojes y voltaje aplicados");
+                // En GPU sin riel de voltaje (Maxwell/Pascal) el servicio aplica solo los
+                // relojes; se registra el voltaje realmente aplicado para que el motor no
+                // intente reaplicar un voltaje que esta GPU no admite.
+                var voltageApplied = result.VoltageOffsetAppliedMv ?? offsets.VoltageOffsetMv;
+                RecordGpuTuningApplied(offsets.CoreOffsetMhz, offsets.MemoryOffsetMhz, voltageApplied);
+                // La confirmación no debe afirmar que el voltaje se aplicó cuando esta
+                // GPU/controlador no lo admite.
+                ShowGpuConfirmation(offsets.VoltageOffsetMv != 0 && voltageApplied == 0
+                    ? "Relojes aplicados; voltaje no configurable en esta GPU"
+                    : "Relojes y voltaje aplicados");
             }
 
             await RefreshGpuAsync();

@@ -16,6 +16,24 @@ internal static class NvApi
     internal const int NotSupported = -3; // NVAPI_NO_IMPLEMENTATION / función no exportada
     internal const int FeatureNotSupported = -104; // NVAPI_NOT_SUPPORTED: función presente, no disponible aquí
 
+    /// <summary>
+    /// True cuando el controlador no implementa la función o esta no está disponible para
+    /// esta GPU/driver (NVAPI_NO_IMPLEMENTATION / NVAPI_NOT_SUPPORTED, referencia oficial:
+    /// https://docs.nvidia.com/nvapi/group__nvapistatus.html). En generaciones antiguas
+    /// (Maxwell GTX 900, Pascal GTX 1000) es normal para las interfaces introducidas en
+    /// generaciones posteriores y no debe tratarse como un fallo de la operación.
+    /// </summary>
+    public static bool IsUnsupported(int status) => status == NotSupported || status == FeatureNotSupported;
+
+    // Índice de enfriador que solicita información/control de todos los enfriadores
+    // (NVAPI_COOLER_TARGET_ALL = 7). Referencia: https://docs.nvidia.com/nvapi/group__gpucooler.html
+    internal const uint CoolerTargetAll = 7;
+
+    // Enlaces NVAPI dinámicos. Referencia pública de las funciones oficiales:
+    // https://docs.nvidia.com/nvapi/ (grupos gpupstate, gpuclock, gputhermal y gpucooler).
+    // Las funciones privadas (curva V/F, rieles de voltaje, ClientFanCoolers, SetCoolerLevels)
+    // no figuran en la referencia pública; sus IDs y estructuras se cotejaron con las
+    // cabeceras NVAPI y con implementaciones open source verificadas (nvapioc, NvAPIWrapper).
     private const uint IdInitialize = 0x0150E828;
     private const uint IdEnumPhysicalGpus = 0xE5AC921F;
     private const uint IdGetFullName = 0xCEEE8E9F;

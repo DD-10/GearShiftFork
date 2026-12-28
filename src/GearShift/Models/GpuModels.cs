@@ -229,6 +229,20 @@ public static class FanCurvePolicy
     public const int FloorPercent = 30;
 
     /// <summary>
+    /// Temperatura a partir de la cual la curva se aplica al 100 % sin importar el ajuste
+    /// del usuario (protección térmica). Única fuente de verdad: la usa tanto
+    /// GpuControlService.ApplyFanCurve como la gráfica, para que lo que se vea sea lo que
+    /// el controlador hace de verdad.
+    /// </summary>
+    public const int ThermalThrottleC = 83;
+
+    /// <summary>
+    /// Temperatura de emergencia: la curva se detiene y el ventilador vuelve al automático
+    /// del controlador hasta que el usuario la reactive.
+    /// </summary>
+    public const int ThermalEmergencyC = 90;
+
+    /// <summary>
     /// Puntos ordenados y saneados: dentro de rango, por encima del mínimo del controlador
     /// y sin bajar cuando sube la temperatura.
     /// </summary>
@@ -282,6 +296,34 @@ public static class FanCurvePolicy
         }
         return list;
     }
+
+    /// <summary>
+    /// Comportamiento efectivo en temperaturas enteras, idéntico al que aplica el
+    /// controlador punto por punto (GpuControlService.ApplyFanCurve): curva normalizada,
+    /// mínimo opcional evaluado por temperatura desde <see cref="FloorTemperatureC"/>,
+    /// 100 % forzado desde <see cref="ThermalThrottleC"/> y detención de la curva a
+    /// partir de <see cref="ThermalEmergencyC"/> (el ventilador vuelve al automático).
+    /// Devuelve muestras desde <paramref name="minTempC"/> hasta
+    /// <see cref="ThermalEmergencyC"/> - 1, que es hasta donde la curva manda de verdad.
+    /// La gráfica debe dibujar esta función para representar el comportamiento real.
+    /// </summary>
+    public static List<GpuFanPoint> EffectiveCurve(
+        IReadOnlyList<GpuFanPoint> points, bool floorEnabled, int minimumPercent, int minTempC)
+    {
+        var normalized = Normalize(points, minimumPercent);
+        var result = new List<GpuFanPoint>();
+        for (var t = minTempC; t < ThermalEmergencyC; t++)
+        {
+            // Misma secuencia de decisiones que ApplyFanCurve, en el mismo orden.
+            var desired = PercentAt(normalized, t);
+            if (floorEnabled && t >= FloorTemperatureC)
+                desired = Math.Max(desired, FloorPercent);
+            if (t >= ThermalThrottleC)
+                desired = 100;
+            result.Add(new GpuFanPoint(t, Math.Clamp(desired, minimumPercent, 100)));
+        }
+        return result;
+    }
 }
 
 /// <summary>Resultado de una escritura en la GPU.</summary>
@@ -289,6 +331,13 @@ public sealed class GpuControlResult
 {
     public bool Success { get; init; }
     public string Message { get; init; } = "";
+
+    /// <summary>
+    /// Desplazamiento de voltaje realmente aplicado (mV) por una operación de relojes.
+    /// Null cuando la operación no informa el voltaje aplicado. En GPU sin riel de voltaje
+    /// (Maxwell/Pascal) los relojes se aplican y el voltaje se registra como 0.
+    /// </summary>
+    public int? VoltageOffsetAppliedMv { get; init; }
 
     public static GpuControlResult Ok(string message) => new() { Success = true, Message = message };
     public static GpuControlResult Fail(string message) => new() { Success = false, Message = message };

@@ -226,6 +226,8 @@ try
     TestVisualEffectsMask();
 
     TestGpuVfGridAndVoltageLimit();
+    TestGpuLegacyGenerationCompatibility();
+    TestFanCurveEffectiveBehavior();
     TestPresentMonCsvAnalyzer();
     TestGameEnginePolicies();
     TestAutopilotDiagnostic();
@@ -626,6 +628,120 @@ static void TestGpuVfGridAndVoltageLimit()
     var at900 = migrated.First(p => p.VoltageMv == 900);
     Assert(migrated.Count > 8 && Math.Abs(at900.FrequencyMhz - (at900.BaseFrequencyMhz + 150)) <= 15,
         "Curvas antiguas se migran a la rejilla conservando su forma");
+}
+
+/// <summary>
+/// Compatibilidad con generaciones antiguas (Maxwell GTX 900, Pascal GTX 1000, Turing GTX 16):
+/// los estados NVAPI_NOT_SUPPORTED se clasifican como «no disponible» y la matemática de la
+/// curva V/F debe comportarse correctamente con curvas de menos escalones y techo menor.
+/// </summary>
+static void TestGpuLegacyGenerationCompatibility()
+{
+    Assert(NvApi.IsUnsupported(NvApi.NotSupported), "NVAPI_NO_IMPLEMENTATION se clasifica como no soportado");
+    Assert(NvApi.IsUnsupported(NvApi.FeatureNotSupported), "NVAPI_NOT_SUPPORTED se clasifica como no soportado");
+    Assert(!NvApi.IsUnsupported(NvApi.Ok), "OK no es un estado de no-soportado");
+    Assert(!NvApi.IsUnsupported(-1), "El error genérico no es un estado de no-soportado");
+    Assert(!NvApi.IsUnsupported(-5), "El argumento inválido no es un estado de no-soportado");
+
+    // Curva V/F estilo Maxwell (GTX 900): menos escalones y techo de voltaje más bajo.
+    var maxwell = new List<GpuVfPoint>();
+    var index = 0;
+    for (var voltage = 800; voltage <= 1150; voltage += 50, index++)
+        maxwell.Add(new GpuVfPoint(index, voltage, 1000 + index * 45));
+
+    var grid = GpuVfCurveMath.CreateGridPoints(maxwell);
+    Assert(grid.Count >= 2, "La rejilla V/F se construye en una curva Maxwell de pocos escalones");
+    Assert(grid.First().VoltageMv == 800 && grid.Last().VoltageMv == 1150,
+        "La rejilla Maxwell cubre desde su voltaje mínimo real hasta el máximo");
+    Assert(grid.All(p => p.FrequencyMhz == p.BaseFrequencyMhz),
+        "La rejilla Maxwell sin editar conserva la curva base");
+
+    var edited = grid
+        .Select(p => new GpuVfControlPoint(p.VoltageMv, p.FrequencyMhz - 30, p.BaseFrequencyMhz))
+        .ToList();
+    var targets = GpuVfCurveMath.BuildTargets(maxwell, edited, 0, 1000);
+    var ordered = maxwell.OrderBy(p => p.VoltageMv).ToList();
+
+    var monotonic = true;
+    for (var i = 1; i < ordered.Count; i++)
+        if (targets[ordered[i].Index] < targets[ordered[i - 1].Index]) monotonic = false;
+    Assert(monotonic, "La curva aplicada en una GPU Maxwell permanece monótona");
+
+    var capIndex = ordered.First(p => p.VoltageMv >= 1000).Index;
+    var cap = targets[capIndex];
+    Assert(ordered.Where(p => p.VoltageMv >= 1000).All(p => targets[p.Index] == cap),
+        "El límite de voltaje aplana la curva Maxwell por encima del límite");
+    Assert(ordered.Where(p => p.VoltageMv < 1000).All(p => targets[p.Index] <= cap),
+        "Los escalones inferiores a Maxwell no superan el techo del límite");
+}
+
+/// <summary>
+/// La gráfica del ventilador dibuja FanCurvePolicy.EffectiveCurve, que debe reproducir
+/// exactamente las decisiones de GpuControlService.ApplyFanCurve: mínimo del 30 % desde
+/// 55 °C evaluado por temperatura, 100 % forzado desde 83 °C y detención de la curva a
+/// partir de 90 °C. También verifica la extensión de la curva a los bordes del gráfico.
+/// </summary>
+static void TestFanCurveEffectiveBehavior()
+{
+    var points = new List<GpuFanPoint>
+    {
+        new(50, 10),
+        new(60, 20),
+        new(95, 30)
+    };
+
+    var effective = FanCurvePolicy.EffectiveCurve(points, floorEnabled: true, minimumPercent: 0, minTempC: 30);
+    Assert(effective.Count == FanCurvePolicy.ThermalEmergencyC - 30,
+        "La curva efectiva se muestrea desde 30 °C hasta justo antes de la parada de emergencia");
+    Assert(effective[^1].TemperatureC == FanCurvePolicy.ThermalEmergencyC - 1,
+        "La curva efectiva no incluye temperaturas donde ya se detuvo");
+    Assert(effective.First(p => p.TemperatureC == 30).FanPercent == 10,
+        "Por debajo del primer punto se mantiene su valor (acotado, como en el controlador)");
+    Assert(effective.First(p => p.TemperatureC == 54).FanPercent == 14,
+        "Antes de 55 °C la gráfica interpola la curva del usuario sin mínimo");
+    Assert(effective.First(p => p.TemperatureC == 55).FanPercent == FanCurvePolicy.FloorPercent,
+        "Desde 55 °C el mínimo del 30 % se ve en la gráfica (se evalúa por temperatura)");
+    Assert(effective.First(p => p.TemperatureC == 82).FanPercent == FanCurvePolicy.FloorPercent,
+        "Entre 60 y 83 °C la interpolación sigue acotada por el mínimo");
+    Assert(effective.First(p => p.TemperatureC == FanCurvePolicy.ThermalThrottleC).FanPercent == 100,
+        "Desde 83 °C la gráfica muestra el 100 % forzado del controlador");
+    Assert(effective.Where(p => p.TemperatureC >= FanCurvePolicy.ThermalThrottleC).All(p => p.FanPercent == 100),
+        "Toda la franja de 83 °C a la parada se muestra al 100 %");
+
+    var noFloor = FanCurvePolicy.EffectiveCurve(points, floorEnabled: false, minimumPercent: 0, minTempC: 30);
+    Assert(noFloor.First(p => p.TemperatureC == 55).FanPercent == 15,
+        "Sin mínimo activo la gráfica muestra la interpolación real (15 % a 55 °C)");
+    Assert(noFloor.First(p => p.TemperatureC == FanCurvePolicy.ThermalThrottleC).FanPercent == 100,
+        "El 100 % forzado se aplica aunque el mínimo esté desactivado");
+
+    // Un punto alto del usuario no debe mostrarse por encima del 100 % forzado.
+    var highPoint = FanCurvePolicy.EffectiveCurve(
+        new List<GpuFanPoint> { new(80, 50) }, floorEnabled: false, minimumPercent: 0, minTempC: 30);
+    Assert(highPoint.First(p => p.TemperatureC == 82).FanPercent == 50,
+        "Antes del techo se conserva el punto del usuario");
+    Assert(highPoint.First(p => p.TemperatureC == FanCurvePolicy.ThermalThrottleC).FanPercent == 100,
+        "El punto de 80 °C no impide el 100 % forzado desde 83 °C");
+
+    // El mínimo del controlador también acota la muestra (GPU sin parada en reposo).
+    var minFan = FanCurvePolicy.EffectiveCurve(
+        new List<GpuFanPoint> { new(40, 0), new(90, 100) }, floorEnabled: false, minimumPercent: 30, minTempC: 30);
+    Assert(minFan.First(p => p.TemperatureC == 40).FanPercent == 30,
+        "El mínimo del controlador se aplica también a la muestra de la gráfica");
+
+    // Extensión a los bordes: la línea ocupa todo el eje horizontal y es idempotente.
+    var raw = new List<GearShift.Views.Controls.CurveGraph.GraphPoint>
+    {
+        new(40, 30),
+        new(95, 100)
+    };
+    var extended = GearShift.Views.Controls.CurveGraph.ExtendEnds(raw, 30, 100);
+    Assert(extended.Count == 4 && extended[0].X == 30 && extended[0].Y == 30
+        && extended[^1].X == 100 && extended[^1].Y == 100,
+        "La curva se prolonga en horizontal hasta los bordes del gráfico con la Y de los extremos");
+    Assert(GearShift.Views.Controls.CurveGraph.ExtendEnds(extended, 30, 100).Count == 4,
+        "La extensión de bordes es idempotente");
+    Assert(GearShift.Views.Controls.CurveGraph.ExtendEnds(new List<GearShift.Views.Controls.CurveGraph.GraphPoint>(), 30, 100).Count == 0,
+        "Una curva vacía no se extiende");
 }
 
 static void RunHardeningStressTests(string tempDir, SystemInfoService sysInfo)

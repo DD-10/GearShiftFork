@@ -251,7 +251,7 @@
     <sys:String x:Key="Str_Gpu_021">RESPUESTA DEL VENTILADOR</sys:String>
     <sys:String x:Key="Str_Gpu_022">Curva limitada y segura</sys:String>
     <sys:String x:Key="Str_Gpu_023">Arrastra el punto para ajustar  ·  Los puntos se ordenan por temperatura</sys:String>
-    <sys:String x:Key="Str_Gpu_024">Puntos: tu curva  ·  Línea: curva aplicada</sys:String>
+    <sys:String x:Key="Str_Gpu_024">Puntos: tus ajustes  ·  Línea: lo que exige tu curva (100 % desde 83 °C; a 90 °C manda el controlador)</sys:String>
     <sys:String x:Key="Str_Gpu_025">Edición precisa</sys:String>
     <sys:String x:Key="Str_Gpu_026">Introduce valores exactos. La curva nunca baja el ventilador al subir la temperatura: los valores se corrigen automáticamente para que la curva sea siempre segura.</sys:String>
     <sys:String x:Key="Str_Gpu_027">Temp. (°C)</sys:String>
@@ -262,7 +262,7 @@
     <sys:String x:Key="Str_Gpu_032">Voltajes reales de la GPU · un punto cada 25 mV desde 450 mV</sys:String>
     <sys:String x:Key="Str_Gpu_033">CURVA V/F</sys:String>
     <sys:String x:Key="Str_Gpu_034">Referencia NVAPI</sys:String>
-    <sys:String x:Key="Str_Gpu_035">Arrastra verticalmente o usa ±15 MHz. El voltaje de cada punto es fijo; el límite de voltaje aplana la curva para undervolt.</sys:String>
+    <sys:String x:Key="Str_Gpu_035">Arrastra verticalmente o usa los botones ± (al paso real de la GPU). El voltaje de cada punto es fijo; el límite de voltaje aplana la curva para undervolt.</sys:String>
     <sys:String x:Key="Str_Gpu_036">Puntos de control</sys:String>
     <sys:String x:Key="Str_Gpu_038">mV</sys:String>
     <sys:String x:Key="Str_Gpu_039">MHz</sys:String>
