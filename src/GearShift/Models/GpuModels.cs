@@ -178,13 +178,15 @@ public sealed class GpuFanPoint : INotifyPropertyChanged
 {
     private int _temperatureC;
     private int _fanPercent;
+    private bool _isFixed;
 
     public GpuFanPoint() { }
 
-    public GpuFanPoint(int temperatureC, int fanPercent)
+    public GpuFanPoint(int temperatureC, int fanPercent, bool isFixed = false)
     {
         _temperatureC = temperatureC;
         _fanPercent = fanPercent;
+        _isFixed = isFixed;
     }
 
     public int TemperatureC
@@ -197,6 +199,13 @@ public sealed class GpuFanPoint : INotifyPropertyChanged
     {
         get => _fanPercent;
         set { if (_fanPercent == value) return; _fanPercent = value; OnPropertyChanged(); }
+    }
+
+    /// <summary>Cuando es true, la temperatura no se puede editar (punto extremo permanente).</summary>
+    public bool IsFixed
+    {
+        get => _isFixed;
+        set { if (_isFixed == value) return; _isFixed = value; OnPropertyChanged(); }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

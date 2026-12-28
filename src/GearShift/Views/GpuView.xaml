@@ -484,6 +484,7 @@
                                                             </Grid.ColumnDefinitions>
                                                             <TextBox Style="{StaticResource CompactNumberBox}" Margin="3,1"
                                                                      Text="{Binding TemperatureC, UpdateSourceTrigger=LostFocus}"
+                                                                     IsReadOnly="{Binding IsFixed}"
                                                                      PreviewTextInput="NumericOnly_PreviewTextInput"
                                                                      PreviewKeyDown="NumberBox_PreviewKeyDown"
                                                                      GotFocus="FanPointEditor_GotFocus"

@@ -271,19 +271,31 @@ public partial class GpuView : UserControl, IPageActions
             // Ordenar por temperatura (el gráfico y la tabla lo asumen).
             points.Sort((a, b) => a.TemperatureC.CompareTo(b.TemperatureC));
 
+            // Endpoints permanentes: temperatura fija en el mínimo y máximo del gráfico.
+            // Su porcentaje de ventilador sí es editable; la temperatura no.
+            const int GraphMinTemp = 30;
+            const int GraphMaxTemp = 100;
+            if (points.Count > 0)
+            {
+                points[0].TemperatureC = GraphMinTemp;
+                points[0].IsFixed = true;
+                points[^1].TemperatureC = GraphMaxTemp;
+                points[^1].IsFixed = true;
+            }
+
             for (var i = 0; i < points.Count; i++)
             {
                 var p = points[i];
-                var temp = Math.Clamp(p.TemperatureC, 30, 100);
+                var temp = p.IsFixed ? p.TemperatureC : Math.Clamp(p.TemperatureC, GraphMinTemp, GraphMaxTemp);
                 var fan = Math.Clamp(p.FanPercent, min, 100);
 
                 // Separación mínima entre puntos: evita curvas con dos puntos casi iguales.
                 if (i > 0)
                 {
                     var prev = points[i - 1];
-                    if (temp <= prev.TemperatureC) temp = prev.TemperatureC + FanMinTempGapC;
-                    if (temp - prev.TemperatureC < FanMinTempGapC) temp = prev.TemperatureC + FanMinTempGapC;
-                    temp = Math.Clamp(temp, 30, 100);
+                    if (!p.IsFixed && temp <= prev.TemperatureC) temp = prev.TemperatureC + FanMinTempGapC;
+                    if (!p.IsFixed && temp - prev.TemperatureC < FanMinTempGapC) temp = prev.TemperatureC + FanMinTempGapC;
+                    temp = Math.Clamp(temp, GraphMinTemp, GraphMaxTemp);
                 }
 
                 // El ventilador nunca debe bajar cuando la temperatura sube: curva monótona.
@@ -298,13 +310,25 @@ public partial class GpuView : UserControl, IPageActions
             while (points.Count < FixedFanPointCount)
             {
                 var last = points[^1];
-                points.Add(new GpuFanPoint(Math.Min(100, last.TemperatureC + 10), Math.Min(100, last.FanPercent + 10)));
+                points.Add(new GpuFanPoint(Math.Min(GraphMaxTemp, last.TemperatureC + 10), Math.Min(100, last.FanPercent + 10)));
             }
             while (points.Count > FixedFanPointCount)
+            {
+                // Nunca borrar los extremos permanentes.
+                if (points.Count <= 2) break;
                 points.RemoveAt(points.Count - 1);
+            }
 
             // Vuelve a aplicar monotonía tras añadir/quitar puntos extremos.
             points.Sort((a, b) => a.TemperatureC.CompareTo(b.TemperatureC));
+            // Reafirmar extremos tras el ordenado.
+            if (points.Count > 0)
+            {
+                points[0].TemperatureC = GraphMinTemp;
+                points[0].IsFixed = true;
+                points[^1].TemperatureC = GraphMaxTemp;
+                points[^1].IsFixed = true;
+            }
             for (var i = 1; i < points.Count; i++)
                 if (points[i].FanPercent < points[i - 1].FanPercent)
                     points[i].FanPercent = points[i - 1].FanPercent;
@@ -339,9 +363,16 @@ public partial class GpuView : UserControl, IPageActions
     private void FanGraph_PointsChanged(object? sender, EventArgs e)
     {
         if (_syncingGraph || Vm is null || !Vm.GpuFanCurveEnabled) return;
-        Vm.ReplaceGpuFanPoints(FanGraph.GetPoints()
-            .Select(p => new GpuFanPoint((int)p.X, (int)p.Y))
-            .ToList());
+        // Conserva el indicador IsFixed de los extremos permanentes al recrear los puntos
+        // desde el arrastre del gráfico.
+        var updated = FanGraph.GetPoints()
+            .Select(p =>
+            {
+                var original = Vm.GpuFanPoints.FirstOrDefault(fp => fp.TemperatureC == (int)p.X && fp.FanPercent == (int)p.Y);
+                return new GpuFanPoint((int)p.X, (int)p.Y, original?.IsFixed ?? false);
+            })
+            .ToList();
+        Vm.ReplaceGpuFanPoints(updated);
         HookFanPointNotifications();
         EnforceFanCurveConstraints();
         SyncFanGraph();

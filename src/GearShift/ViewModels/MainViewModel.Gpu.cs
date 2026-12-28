@@ -868,16 +868,31 @@ public sealed partial class MainViewModel
     /// <summary>Garantiza exactamente <see cref="FixedFanPointCount"/> puntos de ventilador, ordenados y monótonos.</summary>
     private void EnsureFixedFanPoints()
     {
+        const int GraphMinTemp = 30;
+        const int GraphMaxTemp = 100;
+
         while (GpuFanPoints.Count < FixedFanPointCount)
         {
             var last = GpuFanPoints[^1];
-            GpuFanPoints.Add(new GpuFanPoint(Math.Min(100, last.TemperatureC + 10), Math.Min(100, last.FanPercent + 10)));
+            GpuFanPoints.Add(new GpuFanPoint(Math.Min(GraphMaxTemp, last.TemperatureC + 10), Math.Min(100, last.FanPercent + 10)));
         }
         while (GpuFanPoints.Count > FixedFanPointCount)
+        {
+            // Nunca quitar los extremos permanentes.
+            if (GpuFanPoints.Count <= 2) break;
             GpuFanPoints.RemoveAt(GpuFanPoints.Count - 1);
+        }
         var ordered = GpuFanPoints.OrderBy(p => p.TemperatureC).ThenBy(p => p.FanPercent).ToList();
         GpuFanPoints.Clear();
         foreach (var p in ordered) GpuFanPoints.Add(p);
+        // Endpoints permanentes: temperatura fija, porcentaje editable.
+        if (GpuFanPoints.Count > 0)
+        {
+            GpuFanPoints[0].TemperatureC = GraphMinTemp;
+            GpuFanPoints[0].IsFixed = true;
+            GpuFanPoints[^1].TemperatureC = GraphMaxTemp;
+            GpuFanPoints[^1].IsFixed = true;
+        }
         for (var i = 1; i < GpuFanPoints.Count; i++)
             if (GpuFanPoints[i].FanPercent < GpuFanPoints[i - 1].FanPercent)
                 GpuFanPoints[i].FanPercent = GpuFanPoints[i - 1].FanPercent;
