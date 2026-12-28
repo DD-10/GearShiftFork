@@ -440,7 +440,11 @@
                                                          XMin="30" XMax="100" YMin="0" YMax="100"
                                                          XStep="10" YStep="20" XTitle="°C" YTitle="%"
                                                          AllowAddRemove="False" MaxPoints="6"
-                                                         ShowArea="True" ExtendEndsToEdges="True"/>
+                                                         ShowArea="True" ExtendEndsToEdges="True"
+                                                         MarkerX="{Binding GpuLiveTemperatureC, Mode=OneWay}"
+                                                         MarkerY="{Binding GpuLiveFanPercent, Mode=OneWay}"
+                                                         MarkerLabel="{Binding GpuTemperatureText, Mode=OneWay}"
+                                                         MarkerYLabel="{Binding GpuFanSpeedText, Mode=OneWay}"/>
                                     <TextBlock Text="{DynamicResource Str_Gpu_023}"
                                                Style="{StaticResource MutedText}" FontSize="11.5" HorizontalAlignment="Center" Margin="0,4,0,0"/>
                                     <TextBlock Text="{DynamicResource Str_Gpu_024}"

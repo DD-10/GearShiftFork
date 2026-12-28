@@ -104,11 +104,17 @@ public sealed partial class CurveGraph : UserControl
     /// <summary>Formatea el valor del eje Y en las guías del punto seleccionado.</summary>
     public Func<double, string>? YAxisFormatter { get; set; }
 
-    /// <summary>Línea vertical opcional (por ejemplo, el límite de voltaje máximo).</summary>
+    /// <summary>Línea vertical opcional (por ejemplo, el límite de voltaje máximo o temperatura actual).</summary>
     public double MarkerX { get; set; } = double.NaN;
 
     /// <summary>Etiqueta opcional de la línea vertical.</summary>
     public string? MarkerLabel { get; set; }
+
+    /// <summary>Línea horizontal opcional (por ejemplo, el porcentaje actual del ventilador).</summary>
+    public double MarkerY { get; set; } = double.NaN;
+
+    /// <summary>Etiqueta opcional de la línea horizontal.</summary>
+    public string? MarkerYLabel { get; set; }
 
     /// <summary>Puntos que se dibujan atenuados (por ejemplo, los que superan un límite).</summary>
     public Func<GraphPoint, bool>? IsPointDimmed { get; set; }
@@ -293,31 +299,63 @@ public sealed partial class CurveGraph : UserControl
 
     private void DrawMarker()
     {
-        if (double.IsNaN(MarkerX) || MarkerX <= XMin || MarkerX >= XMax) return;
-        var sx = ToScreenX(MarkerX);
-        var line = new Line
+        if (!double.IsNaN(MarkerX) && MarkerX > XMin && MarkerX < XMax)
         {
-            X1 = sx,
-            Y1 = TopPad,
-            X2 = sx,
-            Y2 = TopPad + PlotHeight,
-            StrokeThickness = 1.6,
-            StrokeDashArray = new DoubleCollection(new[] { 4.0, 3.0 }),
-            IsHitTestVisible = false
-        };
-        line.SetResourceReference(Shape.StrokeProperty, "AccentBrush");
-        Surface.Children.Add(line);
-        if (string.IsNullOrWhiteSpace(MarkerLabel)) return;
+            var sx = ToScreenX(MarkerX);
+            var line = new Line
+            {
+                X1 = sx,
+                Y1 = TopPad,
+                X2 = sx,
+                Y2 = TopPad + PlotHeight,
+                StrokeThickness = 1.6,
+                StrokeDashArray = new DoubleCollection(new[] { 4.0, 3.0 }),
+                IsHitTestVisible = false
+            };
+            line.SetResourceReference(Shape.StrokeProperty, "AccentBrush");
+            Surface.Children.Add(line);
+            if (!string.IsNullOrWhiteSpace(MarkerLabel))
+            {
+                var text = CreateGuideText();
+                text.Text = MarkerLabel;
+                text.FontSize = 11;
+                var badge = CreateGuideBadge(text);
+                badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                var width = Math.Max(40, badge.DesiredSize.Width);
+                Canvas.SetLeft(badge, Math.Clamp(sx - width / 2, LeftPad, Math.Max(LeftPad, LeftPad + PlotWidth - width)));
+                Canvas.SetTop(badge, TopPad + 4);
+                Surface.Children.Add(badge);
+            }
+        }
 
-        var text = CreateGuideText();
-        text.Text = MarkerLabel;
-        text.FontSize = 11;
-        var badge = CreateGuideBadge(text);
-        badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var width = Math.Max(40, badge.DesiredSize.Width);
-        Canvas.SetLeft(badge, Math.Clamp(sx - width / 2, LeftPad, Math.Max(LeftPad, LeftPad + PlotWidth - width)));
-        Canvas.SetTop(badge, TopPad + 4);
-        Surface.Children.Add(badge);
+        if (!double.IsNaN(MarkerY) && MarkerY > YMin && MarkerY < YMax)
+        {
+            var sy = ToScreenY(MarkerY);
+            var line = new Line
+            {
+                X1 = LeftPad,
+                Y1 = sy,
+                X2 = LeftPad + PlotWidth,
+                Y2 = sy,
+                StrokeThickness = 1.6,
+                StrokeDashArray = new DoubleCollection(new[] { 4.0, 3.0 }),
+                IsHitTestVisible = false
+            };
+            line.SetResourceReference(Shape.StrokeProperty, "AccentBrush");
+            Surface.Children.Add(line);
+            if (!string.IsNullOrWhiteSpace(MarkerYLabel))
+            {
+                var text = CreateGuideText();
+                text.Text = MarkerYLabel;
+                text.FontSize = 11;
+                var badge = CreateGuideBadge(text);
+                badge.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                var height = badge.DesiredSize.Height;
+                Canvas.SetLeft(badge, LeftPad + 4);
+                Canvas.SetTop(badge, Math.Clamp(sy - height / 2, TopPad, TopPad + PlotHeight - height));
+                Surface.Children.Add(badge);
+            }
+        }
     }
 
     private void DrawArea()

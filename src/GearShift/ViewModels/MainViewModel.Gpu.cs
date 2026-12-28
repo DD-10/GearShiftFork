@@ -72,6 +72,8 @@ public sealed partial class MainViewModel
             OnPropertyChanged(nameof(GpuNameText));
             OnPropertyChanged(nameof(GpuTemperatureText));
             OnPropertyChanged(nameof(GpuTemperatureValueText));
+            OnPropertyChanged(nameof(GpuLiveTemperatureC));
+            OnPropertyChanged(nameof(GpuLiveFanPercent));
             OnPropertyChanged(nameof(GpuTemperatureStatusText));
             OnPropertyChanged(nameof(GpuFanPercentText));
             OnPropertyChanged(nameof(GpuFanRpmText));
@@ -106,6 +108,13 @@ public sealed partial class MainViewModel
                 : L.Tr("NVAPI activa · se requiere administrador para aplicar");
     public string GpuTemperatureText => GpuStatus.IsAvailable && GpuStatus.SupportsControl ? $"{GpuStatus.TemperatureC} °C" : "—";
     public string GpuTemperatureValueText => GpuStatus.IsAvailable && GpuStatus.SupportsControl ? GpuStatus.TemperatureC.ToString() : "—";
+
+    /// <summary>Temperatura actual para el marcador vivo del gráfico del ventilador.</summary>
+    public double GpuLiveTemperatureC => GpuStatus.IsAvailable && GpuStatus.SupportsControl ? GpuStatus.TemperatureC : double.NaN;
+
+    /// <summary>Porcentaje actual del ventilador para el marcador vivo del gráfico del ventilador.</summary>
+    public double GpuLiveFanPercent => GpuStatus.IsAvailable && GpuStatus.SupportsControl ? GpuStatus.FanPercent : double.NaN;
+
     public string GpuTemperatureStatusText => !GpuStatus.IsAvailable ? L.Tr("Sin datos")
         : GpuStatus.IsReadOnlyNonNvidia ? L.Tr("Solo lectura")
         : GpuStatus.TemperatureC >= 90 ? L.Tr("Crítica")
