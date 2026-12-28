@@ -39,10 +39,10 @@ audit, fix and refine it, **not** to rewrite it.
 - Do not add new features or dependencies beyond this file without asking.
 
 ## Work order
-1. GPU startup safety
-2. GPU section
-3. Tweaks and debloat audit
-4. App-wide UX/UI pass
+1. ~~GPU startup safety~~ ✅ DONE
+2. ~~GPU section~~ ✅ DONE (core items; some keyboard shortcuts deferred)
+3. ~~Tweaks and debloat audit~~ ✅ DONE (docs/tweak-audit.md)
+4. App-wide UX/UI pass ▶️ IN PROGRESS
 
 Keep changes small and reviewable, one concern per commit.
 
