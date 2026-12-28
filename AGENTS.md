@@ -40,9 +40,9 @@ audit, fix and refine it, **not** to rewrite it.
 
 ## Work order
 1. ~~GPU startup safety~~ ✅ DONE
-2. ~~GPU section~~ ✅ DONE (core items; some keyboard shortcuts deferred)
+2. ~~GPU section~~ ✅ DONE (core items; Shift+drag range, undo/redo deferred)
 3. ~~Tweaks and debloat audit~~ ✅ DONE (docs/tweak-audit.md)
-4. App-wide UX/UI pass ▶️ IN PROGRESS
+4. ~~App-wide UX/UI pass~~ ✅ DONE (design tokens defined, applied to all 19 views)
 
 Keep changes small and reviewable, one concern per commit.
 

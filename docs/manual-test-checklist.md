@@ -1,0 +1,123 @@
+# Manual Test Checklist — GearShift GPU & UX
+
+> **Nota de seguridad:** Nunca ejecutar tweaks, debloats, limpieza o escrituras GPU en la
+> máquina de desarrollo sin permiso explícito. Usar VMs disposable o mocks para todas las
+> pruebas que modifiquen el sistema.
+
+## 1. GPU Startup Guard (GpuStartupGuard)
+
+| # | Prueba | Resultado esperado | Estado |
+|---|--------|-------------------|--------|
+| 1.1 | Aplicar perfil en arranque → reiniciar durante ventana de 120 s | Al iniciar, marcador presente → no se aplica, se deshabilita aplicar-en-arranque, se avisa al usuario | ⬜ |
+| 1.2 | Aplicar perfil estable → esperar 120 s sin incidentes → reiniciar | Perfil se aplica normalmente, marcador limpio | ⬜ |
+| 1.3 | Dos incidentes (TDR/apagado inesperado) mientras perfil activo | Aplicar-en-arranque se deshabilita automáticamente | ⬜ |
+| 1.3b | Un solo incidente | Aplicar-en-arranque sigue habilitado (contador = 1) | ⬜ |
+| 1.4 | Archivo de marcador corrupto (JSON inválido) | Motor inicia sin bloqueo, ignora marcador, continúa con valores de stock | ⬜ |
+| 1.5 | Cambio de GPU o versión de controlador | Se fuerza revalidación del perfil guardado | ⬜ |
+| 1.6 | Modo seguro (Safe Mode) | Saltar escrituras GPU, mostrar aviso | ⬜ |
+| 1.7 | Engine kill repentino durante apply | Al reiniciar, marcador todavía presente → no reaplicar | ⬜ |
+| 1.8 | Bypass manual documentado | Existe procedimiento documentado para desbloquear apply-en-arranque si queda en estado bloqueado | ⬜ |
+
+## 2. Fan Curve — Permanent Endpoints
+
+| # | Prueba | Resultado esperado | Estado |
+|---|--------|-------------------|--------|
+| 2.1 | Abrir pestaña GPU, curva de ventilador | Primer punto a 30 °C (temp fija), último a 100 °C (temp fija) | ⬜ |
+| 2.2 | Intentar editar temperatura del primer/último punto | Campo de temperatura deshabilitado (IsReadOnly) | ⬜ |
+| 2.3 | Intentar eliminar primer o último punto | No se puede eliminar (puntos permanentes) | ⬜ |
+| 2.4 | Editar % de ventilador de punto extremo | Se permite editar el porcentaje | ⬜ |
+| 2.5 | Arrastrar punto intermedio más allá del extremo | Temperaturas se mantienen estrictamente ordenadas | ⬜ |
+| 2.6 | Crear curva no monótona (ventilador baja al subir temp) | Curva se corrige automáticamente para ser monótona | ⬜ |
+| 2.7 | Guardar perfil con puntos extremos | Puntos extremos persisten con temperatura fija | ⬜ |
+
+## 3. Curve Interaction — Keyboard Shortcuts
+
+| # | Prueba | Resultado esperado | Estado |
+|---|--------|-------------------|--------|
+| 3.1 | Flecha Izq/Der sobre gráfico con foco | Selecciona punto anterior/siguiente | ⬜ |
+| 3.2 | Flecha Arr/Ab sobre punto seleccionado | Mueve punto 1 paso (YStep) | ⬜ |
+| 3.3 | Shift + Flecha Arr/Ab | Mueve punto 10 pasos | ⬜ |
+| 3.4 | Esc durante arrastre | Cancela arrastre, deselecciona | ⬜ |
+| 3.5 | Teclas sin foco en el gráfico | No responden (solo con foco) | ⬜ |
+| 3.6 | Ctrl + Enter | Aplica la curva | ⬜ |
+| 3.7 | Enter sobre punto seleccionado | Modo edición de valor | ⬜ |
+| 3.8 | Shift + Enter | Modo edición de offset para toda la curva | ⬜ |
+| 3.9 | Space sobre punto seleccionado | Aplana todo a la derecha a ese valor | ⬜ |
+| 3.10 | L sobre punto de voltaje (VF) | Intenta bloquear/desbloquear (aviso si no soportado) | ⬜ |
+
+## 4. Curve Interaction — Modifier Drags
+
+| # | Prueba | Resultado esperado | Estado |
+|---|--------|-------------------|--------|
+| 4.1 | Arrastrar un punto (sin modificador) | Mueve solo ese punto | ⬜ |
+| 4.2 | Shift + arrastrar punto | Desplaza toda la curva por el mismo delta Y | ⬜ |
+| 4.3 | Ctrl + arrastrar punto | Inclina la curva alrededor de un extremo fijo | ⬜ |
+| 4.4 | Monotonía después de cualquier arrastre | Ventilador nunca baja al subir temperatura | ⬜ |
+
+## 5. Hint Line & Tooltips
+
+| # | Prueba | Resultado esperado | Estado |
+|---|--------|-------------------|--------|
+| 5.1 | Mantener Shift pulsado sobre gráfico | Línea de pista muestra "Seleccionar rango..." | ⬜ |
+| 5.2 | Mantener Ctrl pulsado sobre gráfico | Línea de pista muestra "Inclinar curva..." | ⬜ |
+| 5.3 | Arrastrar punto del ventilador | Tooltip muestra "XX °C → YY %" | ⬜ |
+| 5.4 | Arrastrar punto de V/F | Tooltip muestra "XX mV → YY MHz" | ⬜ |
+| 5.5 | Salir del gráfico con el ratón | Tooltip se oculta | ⬜ |
+
+## 6. Tables — Delta Column
+
+| # | Prueba | Resultado esperado | Estado |
+|---|--------|-------------------|--------|
+| 6.1 | Mover slider de offset global V/F | Columna Delta se actualiza en tiempo real con signo (+45 MHz) | ⬜ |
+| 6.2 | Punto sin cambios (Delta = 0) | Mostrado con opacidad reducida (0.5) | ⬜ |
+| 6.3 | Punto aplicado al hardware | Delta mostrado en negrita, opacidad 1 | ⬜ |
+| 6.4 | Punto pendiente (editado, no aplicado) | Delta mostrado en cursiva, opacidad 0.85 | ⬜ |
+| 6.5 | No inner scrollbars en tablas | Tabla se expande, solo el scroll del tab | ⬜ |
+
+## 7. Buttons & Profiles
+
+| # | Prueba | Resultado esperado | Estado |
+|---|--------|-------------------|--------|
+| 7.1 | Guardar perfil con nombre nuevo | Desplegable muestra el nombre guardado al seleccionarlo | ⬜ |
+| 7.2 | Guardar perfil, reiniciar app | Nombre del perfil sigue visible en desplegable | ⬜ |
+| 7.3 | Sobrescribir perfil existente | Se reemplaza sin duplicar entradas | ⬜ |
+| 7.4 | Nombre de perfil vacío | Se rechaza con aviso | ⬜ |
+| 7.5 | Nombre muy largo (>50 chars) | Se acepta y se muestra (con truncado si es necesario) | ⬜ |
+| 7.6 | Nombre con caracteres no-ASCII (ñ, emoji, etc.) | Se acepta y se muestra correctamente | ⬜ |
+| 7.7 | Nombres duplicados | Se permite o se avisa (según comportamiento definido) | ⬜ |
+| 7.8 | Botón Reset | Tiene borde visible, estados hover/foco/deshabilitado con contraste suficiente | ⬜ |
+| 7.9 | Botón Apply | Sigue siendo la acción primaria (estilo de acento) | ⬜ |
+
+## 8. Apply at Startup — Moved to GPU Tab
+
+| # | Prueba | Resultado esperado | Estado |
+|---|--------|-------------------|--------|
+| 8.1 | Abrir pestaña GPU | Se muestra tarjeta "Aplicar en arranque" con ComboBox de perfiles y estado | ⬜ |
+| 8.2 | Abrir pestaña Settings | Ya NO aparece la casilla "Aplicar en arranque" | ⬜ |
+| 8.3 | Seleccionar perfil en ComboBox | Se muestra qué perfil se aplicará y su estado (no validado / listo / deshabilitado tras caída) | ⬜ |
+| 8.4 | Estado después de caída | Muestra "después de una caída" con razón | ⬜ |
+
+## 9. UX/UI — Design Tokens
+
+| # | Prueba | Resultado esperado | Estado |
+|---|--------|-------------------|--------|
+| 9.1 | Abrir cualquier ventana | No hay degradados decorativos, brillos, héroes oversized, emojis | ⬜ |
+| 9.2 | Tamaños de fuente | Usan TypeCaption/TypeBody/TypeTitle/Display consistentes | ⬜ |
+| 9.3 | Espaciado | Usa SpaceXs–SpaceXxl consistentes | ⬜ |
+| 9.4 | Esquinas | Usan RadiusSm/Md/Lg consistentes | ⬜ |
+| 9.5 | Navegación teclado | Tab recorre controles en orden lógico, foco visible | ⬜ |
+
+## 10. Build & Regression
+
+| # | Prueba | Resultado esperado | Estado |
+|---|--------|-------------------|--------|
+| 10.1 | `dotnet build GearShift.slnx` | 0 warnings, 0 errors | ✅ |
+| 10.2 | `dotnet run --project tests/GearShift.ModeTests` | Todas las pruebas pasan | ✅ |
+| 10.3 | No hay referencias a `GpuFanMinimumFloor` | Eliminado completamente | ✅ |
+| 10.4 | No hay referencias a `FloorTemperatureC` / `FloorPercent` | Eliminado completamente | ✅ |
+
+## Notas para el probador
+
+- Las pruebas 1.x, 2.x requieren una VM o hardware GPU real con NVAPI. No ejecutar en la máquina de desarrollo sin permiso.
+- Las pruebas de hardware GPU van en una checklist separada para el propietario.
+- Cualquier prueba que falle debe reportarse con capturas de pantalla y pasos exactos para reproducir.
