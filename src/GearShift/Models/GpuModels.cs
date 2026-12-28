@@ -108,6 +108,15 @@ public sealed class GpuVfControlPoint : INotifyPropertyChanged
         set { if (_isAboveLimit == value) return; _isAboveLimit = value; OnPropertyChanged(); }
     }
 
+    private bool _isApplied;
+
+    /// <summary>True cuando el punto está aplicado al hardware (no solo editado localmente).</summary>
+    public bool IsApplied
+    {
+        get => _isApplied;
+        set { if (_isApplied == value) return; _isApplied = value; OnPropertyChanged(); }
+    }
+
     /// <summary>Voltaje real del controlador al que está asociado este punto.</summary>
     public int VoltageMv
     {
@@ -125,6 +134,8 @@ public sealed class GpuVfControlPoint : INotifyPropertyChanged
             _frequencyMhz = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(FrequencyDeltaMhz));
+            OnPropertyChanged(nameof(EffectiveDeltaMhz));
+            OnPropertyChanged(nameof(EffectiveFrequencyMhz));
         }
     }
 
@@ -141,6 +152,7 @@ public sealed class GpuVfControlPoint : INotifyPropertyChanged
             _baseFrequencyMhz = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(FrequencyDeltaMhz));
+            OnPropertyChanged(nameof(EffectiveDeltaMhz));
         }
     }
 
@@ -149,8 +161,21 @@ public sealed class GpuVfControlPoint : INotifyPropertyChanged
         ? _frequencyMhz - _baseFrequencyMhz
         : 0;
 
+    private int _globalFrequencyOffset;
+
     /// <summary>Desplazamiento global de frecuencia V/F (slider) que se suma a todos los puntos.</summary>
-    public int GlobalFrequencyOffset { get; set; }
+    public int GlobalFrequencyOffset
+    {
+        get => _globalFrequencyOffset;
+        set
+        {
+            if (_globalFrequencyOffset == value) return;
+            _globalFrequencyOffset = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(EffectiveDeltaMhz));
+            OnPropertyChanged(nameof(EffectiveFrequencyMhz));
+        }
+    }
 
     /// <summary>Delta efectivo visible en la tabla: edición local + desplazamiento global.</summary>
     public int EffectiveDeltaMhz => FrequencyDeltaMhz + GlobalFrequencyOffset;

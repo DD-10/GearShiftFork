@@ -690,9 +690,26 @@
                                                                          Text="{Binding EffectiveFrequencyMhz}"
                                                                          ToolTip="{DynamicResource Str_Gpu_101}"/>
                                                                 <TextBlock Grid.Column="3" Text="{Binding EffectiveDeltaMhz, StringFormat={}{0:+0;-0;0}}"
-                                                                           Style="{StaticResource MutedText}" FontSize="11.5"
-                                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                           ToolTip="{DynamicResource Str_Gpu_102}"/>
+                                                                           FontSize="11.5" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                           ToolTip="{DynamicResource Str_Gpu_102}">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding EffectiveDeltaMhz}" Value="0">
+                                                                                    <Setter Property="Opacity" Value="0.5"/>
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding IsApplied}" Value="True">
+                                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                                    <Setter Property="Opacity" Value="1"/>
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding IsApplied}" Value="False">
+                                                                                    <Setter Property="FontStyle" Value="Italic"/>
+                                                                                    <Setter Property="Opacity" Value="0.85"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
                                                                 <Button Grid.Column="4" Content="−" Width="26" Height="28" MinHeight="28"
                                                                         Padding="0" Tag="-1" Click="AdjustVfFrequency_Click"
                                                                         Style="{StaticResource GpuChipButton}"

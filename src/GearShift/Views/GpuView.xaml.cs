@@ -574,9 +574,12 @@ public partial class GpuView : UserControl, IPageActions
         var limit = Vm.GpuVfMaxVoltageMv;
         var (minFrequency, maxFrequency) = GpuVfCurveMath.GetFrequencyLimits(_vfBase.Values);
 
-        // Sync global offset to each control point so EffectiveDeltaMhz updates in the table.
+        // Sync global offset y estado aplicado a cada punto para que el Delta de la tabla se actualice.
         foreach (var p in _vfControlPoints)
+        {
             p.GlobalFrequencyOffset = offset;
+            p.IsApplied = Vm.Settings.GpuVfApplied;
+        }
 
         var points = _vfControlPoints.Select((p, i) => new CurveGraph.GraphPoint(
             p.VoltageMv,
@@ -664,6 +667,7 @@ public partial class GpuView : UserControl, IPageActions
         var frequency = Math.Clamp(point.FrequencyMhz + delta, minFrequency, maxFrequency);
         point.FrequencyMhz = GpuVfCurveMath.SnapDeltaToStep(
             frequency, point.BaseFrequencyMhz, VfFrequencyStep);
+        point.IsApplied = false;
 
         var index = _vfControlPoints.IndexOf(point);
         if (index >= 0) VfGraph.SelectPointByTag(index);
