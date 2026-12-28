@@ -44,10 +44,6 @@ public sealed class GpuControlService : IDisposable
     // (EffectiveCurve) para que lo mostrado sea lo que el controlador aplica.
     private const int ThermalThrottleC = FanCurvePolicy.ThermalThrottleC;
     private const int ThermalEmergencyC = FanCurvePolicy.ThermalEmergencyC;
-    // Por debajo de 55 °C se respeta la curva del usuario. Desde 55 °C, con el mínimo activo,
-    // el ventilador no baja del 30 %. Si se para con la GPU caliente, acaba en throttling.
-    private const int CurveFanFloorC = FanCurvePolicy.FloorTemperatureC;
-    private const int CurveFanFloorPercent = FanCurvePolicy.FloorPercent;
     private const int VoltageToleranceUv = 1000;
     // Número máximo de escalones V/F que expone el controlador (índices 0..254).
     private const int VfPointCount = 255;
@@ -1179,9 +1175,6 @@ public sealed class GpuControlService : IDisposable
         var points = FanCurvePolicy.Normalize(curve.Points, _minFanPercent);
         var desired = FanCurvePolicy.PercentAt(points, temperatureC);
 
-        // El mínimo es opcional; si está apagado, se aplica la curva tal cual.
-        if (curve.MinimumFloor && temperatureC >= CurveFanFloorC)
-            desired = Math.Max(desired, CurveFanFloorPercent);
         if (temperatureC >= ThermalThrottleC) desired = 100;
         desired = Math.Clamp(desired, _minFanPercent, 100);
 

@@ -30,8 +30,8 @@ try
 
     Console.WriteLine("OK: detección de modo instalado/portátil validada.");
 
-    // Curva de ventilador: el mínimo del 30 % solo actúa desde 55 °C, así que en reposo el
-    // ventilador hace exactamente lo que pide el usuario (no sube el ruido).
+    // Curva de ventilador: se aplica tal cual se escribió, sin ningún mínimo global desde
+    // 55 °C. La temperatura manda: los puntos nunca bajan al subir la temperatura.
     var userCurve = new List<GpuFanPoint>
     {
         new(40, 0),
@@ -39,20 +39,17 @@ try
         new(85, 100)
     };
     var normalized = FanCurvePolicy.Normalize(userCurve, 0);
-    AssertEqual("a 40 °C con el mínimo activo se usa la curva del usuario",
-        0, FanCurvePolicy.PercentAt(normalized, 40));
-    AssertEqual("a 45 °C con el mínimo activo se usa la curva del usuario",
-        0, FanCurvePolicy.PercentAt(normalized, 45));
-    AssertEqual("a 54 °C el mínimo todavía no actúa",
-        0, FanCurvePolicy.PercentAt(normalized, 54));
+    AssertEqual("a 40 °C se usa la curva del usuario", 0, FanCurvePolicy.PercentAt(normalized, 40));
+    AssertEqual("a 45 °C se usa la curva del usuario", 0, FanCurvePolicy.PercentAt(normalized, 45));
+    AssertEqual("a 54 °C se usa la curva del usuario", 0, FanCurvePolicy.PercentAt(normalized, 54));
 
-    var appliedOn = FanCurvePolicy.Applied(userCurve, true, 0);
-    AssertEqual("la curva aplicada mantiene el 0 % a 40 °C", 0, appliedOn[0].FanPercent);
-    AssertEqual("la curva aplicada sube el punto de 55 °C al 30 %",
-        FanCurvePolicy.FloorPercent, appliedOn[1].FanPercent);
+    var applied = FanCurvePolicy.Applied(userCurve, 0);
+    AssertEqual("la curva aplicada mantiene el 0 % a 40 °C", 0, applied[0].FanPercent);
+    AssertEqual("la curva aplicada mantiene el 0 % a 55 °C", 0, applied[1].FanPercent);
 
-    var appliedOff = FanCurvePolicy.Applied(userCurve, false, 0);
-    AssertEqual("sin mínimo, la curva aplicada es la del usuario a 55 °C", 0, appliedOff[1].FanPercent);
+    var effective = FanCurvePolicy.EffectiveCurve(userCurve, 0, 30);
+    AssertEqual("la curva efectiva respeta el punto de 40 °C", 0, effective[10].FanPercent);
+    AssertEqual("la curva efectiva llega al 100 % a 83 °C", 100, effective[53].FanPercent);
 
     var falling = FanCurvePolicy.Normalize(new List<GpuFanPoint>
     {
@@ -61,7 +58,7 @@ try
     }, 0);
     AssertEqual("un punto que baja se corrige al aplicar", 60, falling[1].FanPercent);
 
-    Console.WriteLine("OK: curva de ventilador validada (mínimo opcional, sin subida en reposo).");
+    Console.WriteLine("OK: curva de ventilador validada (sin mínimo global, 100 % desde 83 °C).");
     return 0;
 }
 finally

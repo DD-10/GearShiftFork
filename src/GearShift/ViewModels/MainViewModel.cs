@@ -367,7 +367,6 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         RefreshGameEngineStatus();
         SelectedGpuProfile = GpuProfiles.FirstOrDefault();
         _gpuFanCurveEnabled = Settings.GpuFanCurveEnabled;
-        _gpuFanMinimumFloor = Settings.GpuFanMinimumFloor;
         _gpuVfEnabled = Settings.GpuVfEnabled;
         if (_gpuVfEnabled)
         {

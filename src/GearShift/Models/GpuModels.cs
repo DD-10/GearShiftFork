@@ -210,9 +210,6 @@ public sealed class GpuFanCurve
 {
     public bool Enabled { get; set; }
 
-    /// <summary>Mínimo del 30 % desde 55 °C. El usuario puede desactivarlo.</summary>
-    public bool MinimumFloor { get; set; } = true;
-
     public IReadOnlyList<GpuFanPoint> Points { get; set; } = Array.Empty<GpuFanPoint>();
 }
 
@@ -222,12 +219,6 @@ public sealed class GpuFanCurve
 /// </summary>
 public static class FanCurvePolicy
 {
-    /// <summary>Temperatura a partir de la cual actúa el mínimo opcional.</summary>
-    public const int FloorTemperatureC = 55;
-
-    /// <summary>Nivel mínimo opcional desde <see cref="FloorTemperatureC"/>.</summary>
-    public const int FloorPercent = 30;
-
     /// <summary>
     /// Temperatura a partir de la cual la curva se aplica al 100 % sin importar el ajuste
     /// del usuario (protección térmica). Única fuente de verdad: la usa tanto
@@ -283,24 +274,17 @@ public static class FanCurvePolicy
     }
 
     /// <summary>
-    /// La curva que se aplica de verdad, ya normalizada y con el mínimo de 55 °C si está activo.
+    /// La curva que se aplica de verdad, ya normalizada. No hay ningún mínimo global:
+    /// desde la temperatura más baja el ventilador sigue exactamente la curva del usuario.
     /// </summary>
-    public static List<GpuFanPoint> Applied(IReadOnlyList<GpuFanPoint> points, bool floorEnabled, int minimumPercent)
+    public static List<GpuFanPoint> Applied(IReadOnlyList<GpuFanPoint> points, int minimumPercent)
     {
-        var list = Normalize(points, minimumPercent);
-        if (!floorEnabled) return list;
-        for (var i = 0; i < list.Count; i++)
-        {
-            if (list[i].TemperatureC < FloorTemperatureC || list[i].FanPercent >= FloorPercent) continue;
-            list[i] = new GpuFanPoint(list[i].TemperatureC, FloorPercent);
-        }
-        return list;
+        return Normalize(points, minimumPercent);
     }
 
     /// <summary>
     /// Comportamiento efectivo en temperaturas enteras, idéntico al que aplica el
     /// controlador punto por punto (GpuControlService.ApplyFanCurve): curva normalizada,
-    /// mínimo opcional evaluado por temperatura desde <see cref="FloorTemperatureC"/>,
     /// 100 % forzado desde <see cref="ThermalThrottleC"/> y detención de la curva a
     /// partir de <see cref="ThermalEmergencyC"/> (el ventilador vuelve al automático).
     /// Devuelve muestras desde <paramref name="minTempC"/> hasta
@@ -308,7 +292,7 @@ public static class FanCurvePolicy
     /// La gráfica debe dibujar esta función para representar el comportamiento real.
     /// </summary>
     public static List<GpuFanPoint> EffectiveCurve(
-        IReadOnlyList<GpuFanPoint> points, bool floorEnabled, int minimumPercent, int minTempC)
+        IReadOnlyList<GpuFanPoint> points, int minimumPercent, int minTempC)
     {
         var normalized = Normalize(points, minimumPercent);
         var result = new List<GpuFanPoint>();
@@ -316,8 +300,6 @@ public static class FanCurvePolicy
         {
             // Misma secuencia de decisiones que ApplyFanCurve, en el mismo orden.
             var desired = PercentAt(normalized, t);
-            if (floorEnabled && t >= FloorTemperatureC)
-                desired = Math.Max(desired, FloorPercent);
             if (t >= ThermalThrottleC)
                 desired = 100;
             result.Add(new GpuFanPoint(t, Math.Clamp(desired, minimumPercent, 100)));

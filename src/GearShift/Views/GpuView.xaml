@@ -402,18 +402,6 @@
                                     <TextBlock Text="{DynamicResource Str_Gpu_024}"
                                                Style="{StaticResource MutedText}" FontSize="11.5" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                                 </StackPanel>
-                                <!-- Indicador del mínimo aplicado -->
-                                <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center" MinWidth="150">
-                                    <Border Background="{DynamicResource Surface3Brush}" CornerRadius="8" Padding="10">
-                                        <StackPanel>
-                                            <TextBlock Text="{DynamicResource Str_Gpu_064}" FontSize="12.5" FontWeight="SemiBold"
-                                                       TextWrapping="Wrap" Margin="0,0,0,6"/>
-                                            <TextBlock Text="{Binding GpuFanFloorText}"
-                                                       Style="{StaticResource MutedText}" FontSize="11"
-                                                       TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </Border>
-                                </StackPanel>
                             </Grid>
 
                             <!-- Edición precisa de los puntos fijos -->
@@ -422,15 +410,6 @@
                                     <TextBlock Text="{DynamicResource Str_Gpu_025}" FontSize="16" FontWeight="SemiBold"/>
                                     <TextBlock Text="{DynamicResource Str_Gpu_026}"
                                                Style="{StaticResource MutedText}" FontSize="12" Margin="0,4,0,7"/>
-                                    <CheckBox Content="{DynamicResource Str_Gpu_064}"
-                                              IsChecked="{Binding GpuFanMinimumFloor, Mode=TwoWay}"
-                                              FontSize="12.5" VerticalContentAlignment="Center"
-                                              Margin="0,0,0,3"
-                                              AutomationProperties.Name="{DynamicResource Str_Gpu_116}"
-                                              ToolTip="{DynamicResource Str_Gpu_093}"/>
-                                    <TextBlock Text="{Binding GpuFanFloorText}"
-                                               Style="{StaticResource MutedText}" FontSize="11.5"
-                                               TextWrapping="Wrap" Margin="0,0,0,9"/>
                                     <Border Style="{StaticResource GpuTableHeader}">
                                         <Grid>
                                             <Grid.ColumnDefinitions>

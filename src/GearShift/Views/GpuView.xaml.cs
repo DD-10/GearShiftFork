@@ -119,8 +119,7 @@ public partial class GpuView : UserControl, IPageActions
         {
             RecordTelemetry();
         }
-        else if (e.PropertyName == nameof(MainViewModel.GpuFanCurveEnabled)
-            || e.PropertyName == nameof(MainViewModel.GpuFanMinimumFloor))
+        else if (e.PropertyName == nameof(MainViewModel.GpuFanCurveEnabled))
         {
             SyncFanGraph();
         }
@@ -203,13 +202,12 @@ public partial class GpuView : UserControl, IPageActions
             FanGraph.SetPoints(manualMode ? _manualFanPoints : Enumerable.Empty<CurveGraph.GraphPoint>());
 
             // La línea se dibuja con el comportamiento efectivo exacto (FanCurvePolicy.
-            // EffectiveCurve): mínimo del 30 % desde 55 °C evaluado por temperatura, 100 %
-            // forzado desde 83 °C y detención de la curva a 90 °C. Así la gráfica muestra
-            // lo que el controlador hace de verdad, no solo los puntos del usuario.
+            // EffectiveCurve): 100 % forzado desde 83 °C y detención de la curva a 90 °C.
+            // Así la gráfica muestra lo que el controlador hace de verdad, no solo los
+            // puntos del usuario: no hay ningún mínimo global desde 55 °C.
             FanGraph.SetPreviewCurve(manualMode
                 ? FanCurvePolicy.EffectiveCurve(
                         Vm.GpuFanPoints.Select(p => new GpuFanPoint(p.TemperatureC, p.FanPercent)).ToList(),
-                        Vm.GpuFanMinimumFloor,
                         FanMinPercent(),
                         (int)Math.Ceiling(FanGraph.XMin))
                     .Select(p => new CurveGraph.GraphPoint(p.TemperatureC, p.FanPercent))

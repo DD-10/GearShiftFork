@@ -290,8 +290,7 @@
     <sys:String x:Key="Str_Gpu_061">Remove</sys:String>
     <sys:String x:Key="Str_Gpu_062">Save current</sys:String>
     <sys:String x:Key="Str_Gpu_063">+ Add point</sys:String>
-    <sys:String x:Key="Str_Gpu_064">30 % minimum from 55 °C</sys:String>
-    <sys:String x:Key="Str_Gpu_065">Revert fan</sys:String>
+    <sys:String x:Key="Str_Gpu_065">Reset fan</sys:String>
     <sys:String x:Key="Str_Gpu_067">Load curve</sys:String>
     <sys:String x:Key="Str_Gpu_068">Apply clocks</sys:String>
     <sys:String x:Key="Str_Gpu_069">Restore clocks</sys:String>
@@ -318,7 +317,6 @@
     <sys:String x:Key="Str_Gpu_090">Profile name, for example “Silent” or “Performance”</sys:String>
     <sys:String x:Key="Str_Gpu_091">Saves the curve and clocks you see now under that name</sys:String>
     <sys:String x:Key="Str_Gpu_092">Adds a control point to the fan curve</sys:String>
-    <sys:String x:Key="Str_Gpu_093">Prevents thermal throttling. You can disable it to use only your curve.</sys:String>
     <sys:String x:Key="Str_Gpu_094">Temperature in °C</sys:String>
     <sys:String x:Key="Str_Gpu_095">Fan level as a percentage</sys:String>
     <sys:String x:Key="Str_Gpu_096">Delete this point</sys:String>
@@ -338,7 +336,6 @@
     <sys:String x:Key="Str_Gpu_113">GPU profile</sys:String>
     <sys:String x:Key="Str_Gpu_114">Profile name</sys:String>
     <sys:String x:Key="Str_Gpu_115">Fan mode</sys:String>
-    <sys:String x:Key="Str_Gpu_116">30 % minimum from 55 °C on the fan curve</sys:String>
     <sys:String x:Key="Str_Gpu_117">Point temperature in degrees Celsius</sys:String>
     <sys:String x:Key="Str_Gpu_118">Point fan speed in percent</sys:String>
     <sys:String x:Key="Str_Gpu_119">Remove fan point</sys:String>

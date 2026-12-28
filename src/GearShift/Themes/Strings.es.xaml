@@ -290,8 +290,7 @@
     <sys:String x:Key="Str_Gpu_061">Quitar</sys:String>
     <sys:String x:Key="Str_Gpu_062">Guardar actual</sys:String>
     <sys:String x:Key="Str_Gpu_063">+ Añadir punto</sys:String>
-    <sys:String x:Key="Str_Gpu_064">Mínimo del 30 % desde 55 °C</sys:String>
-    <sys:String x:Key="Str_Gpu_065">Revertir ventilador</sys:String>
+    <sys:String x:Key="Str_Gpu_065">Resetear ventilador</sys:String>
     <sys:String x:Key="Str_Gpu_067">Cargar curva</sys:String>
     <sys:String x:Key="Str_Gpu_068">Aplicar relojes</sys:String>
     <sys:String x:Key="Str_Gpu_069">Restaurar relojes</sys:String>
@@ -318,7 +317,6 @@
     <sys:String x:Key="Str_Gpu_090">Nombre del perfil, por ejemplo «Silencioso» o «Rendimiento»</sys:String>
     <sys:String x:Key="Str_Gpu_091">Guarda la curva y los relojes que ves ahora con ese nombre</sys:String>
     <sys:String x:Key="Str_Gpu_092">Añade un punto de control a la curva del ventilador</sys:String>
-    <sys:String x:Key="Str_Gpu_093">Evita el throttling térmico. Puedes desactivarlo para usar solo tu curva.</sys:String>
     <sys:String x:Key="Str_Gpu_094">Temperatura en °C</sys:String>
     <sys:String x:Key="Str_Gpu_095">Nivel del ventilador en porcentaje</sys:String>
     <sys:String x:Key="Str_Gpu_096">Eliminar este punto</sys:String>
@@ -338,7 +336,6 @@
     <sys:String x:Key="Str_Gpu_113">Perfil de GPU</sys:String>
     <sys:String x:Key="Str_Gpu_114">Nombre del perfil</sys:String>
     <sys:String x:Key="Str_Gpu_115">Modo del ventilador</sys:String>
-    <sys:String x:Key="Str_Gpu_116">Mínimo del 30 % desde 55 °C en la curva del ventilador</sys:String>
     <sys:String x:Key="Str_Gpu_117">Temperatura del punto en grados Celsius</sys:String>
     <sys:String x:Key="Str_Gpu_118">Ventilador del punto en porcentaje</sys:String>
     <sys:String x:Key="Str_Gpu_119">Eliminar punto de ventilador</sys:String>

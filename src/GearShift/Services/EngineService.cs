@@ -588,7 +588,6 @@ public sealed class EngineService : IDisposable
             new GpuFanCurve
             {
                 Enabled = true,
-                MinimumFloor = settings.GpuFanMinimumFloor,
                 Points = settings.GpuFanPoints
             },
             snapshot.TemperatureC);

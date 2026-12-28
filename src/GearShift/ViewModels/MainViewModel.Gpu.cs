@@ -30,7 +30,6 @@ public sealed partial class MainViewModel
     private int _gpuVfFrequencyOffsetMhz;
     private int _gpuVfMaxVoltageMv;
     private bool _gpuFanCurveEnabled;
-    private bool _gpuFanMinimumFloor = true;
     private bool _gpuVfEnabled;
     private bool _gpuRefreshRunning;
     private int _fanAutoRequest;
@@ -122,8 +121,8 @@ public sealed partial class MainViewModel
     public string GpuFanCapabilityText => !GpuStatus.IsAvailable || GpuStatus.IsReadOnlyNonNvidia
         ? L.Tr("Control de ventilador exclusivo de NVIDIA NVAPI.")
         : GpuStatus.CanStopFanAtIdle
-            ? L.Tr("Esta GPU puede parar el ventilador en reposo: por debajo de 55 °C se usa tu curva tal cual. El mínimo del 30 % desde 55 °C es opcional y se ve en la gráfica.")
-            : L.Tr("El controlador exige un giro mínimo del {0}%. Por debajo de 55 °C se usa tu curva tal cual. El mínimo del 30 % desde 55 °C es opcional y se ve en la gráfica.", GpuStatus.FanMinimumLevel);
+            ? L.Tr("Esta GPU puede parar el ventilador en reposo: por debajo de 55 °C se usa tu curva tal cual.")
+            : L.Tr("El controlador exige un giro mínimo del {0}%. Por debajo de 55 °C se usa tu curva tal cual.", GpuStatus.FanMinimumLevel);
     public string GpuCoreClockText => GpuStatus.IsAvailable && GpuStatus.SupportsControl ? $"{GpuStatus.CoreClockMhz:N0} MHz" : "—";
     public string GpuMemoryClockText => GpuStatus.IsAvailable && GpuStatus.SupportsControl ? $"{GpuStatus.MemoryClockMhz:N0} MHz" : "—";
     public string GpuVoltageText => !GpuStatus.IsAvailable || !GpuStatus.SupportsControl || GpuStatus.VoltageMv <= 0
@@ -166,34 +165,6 @@ public sealed partial class MainViewModel
     /// <summary>Visibilidad del gráfico y editor de la curva del ventilador (solo en modo manual).</summary>
     public Visibility GpuFanCurveEditorVisible => _gpuFanCurveEnabled
         ? Visibility.Visible : Visibility.Collapsed;
-
-    /// <summary>
-    /// Mínimo del 30 % desde 55 °C. Activado por defecto: evita throttling térmico. Si el usuario
-    /// lo desactiva, se aplica su curva sin cambios y así lo dice el texto de la tarjeta.
-    /// </summary>
-    public bool GpuFanMinimumFloor
-    {
-        get => _gpuFanMinimumFloor;
-        set
-        {
-            if (_gpuFanMinimumFloor == value) return;
-            _gpuFanMinimumFloor = value;
-            Settings.GpuFanMinimumFloor = value;
-            _settingsService.ScheduleSave();
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(GpuFanFloorText));
-            AppendLog(value
-                ? "[GPU] Mínimo del 30 % desde 55 °C activado."
-                : "[GPU] Mínimo del 30 % desde 55 °C desactivado.", LogLevel.Info);
-            // La curva activa se reevalúa al momento con la nueva regla.
-            if (_gpuFanCurveEnabled) _ = ApplyFanCurveNowAsync();
-        }
-    }
-
-    /// <summary>Explica qué hace el mínimo y qué pasa si se desactiva.</summary>
-    public string GpuFanFloorText => _gpuFanMinimumFloor
-        ? L.Tr("Activo: desde 55 °C el ventilador no baja del 30 %. La línea de la gráfica muestra la curva aplicada.")
-        : L.Tr("Desactivado: se aplica tu curva sin cambios. Con la GPU muy caliente el controlador puede bajar relojes.");
 
     /// <summary>Visibilidad del mensaje de estado automático (solo en modo automático).</summary>
     public Visibility GpuFanCurveAutoVisible => _gpuFanCurveEnabled
@@ -1497,7 +1468,6 @@ public sealed partial class MainViewModel
     private GpuFanCurve BuildFanCurve() => new()
     {
         Enabled = _gpuFanCurveEnabled,
-        MinimumFloor = _gpuFanMinimumFloor,
         Points = GpuFanPoints.Select(p => new GpuFanPoint(p.TemperatureC, p.FanPercent)).ToList()
     };
 

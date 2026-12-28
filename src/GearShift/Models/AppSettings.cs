@@ -113,12 +113,6 @@ public sealed class AppSettings
     /// </summary>
     public bool GpuFanManualActive { get; set; }
 
-    /// <summary>
-    /// Mínimo del 30 % desde 55 °C en la curva del ventilador. Está activo por defecto porque
-    /// evita el throttling térmico, pero el usuario puede desactivarlo y verlo en la gráfica.
-    /// </summary>
-    public bool GpuFanMinimumFloor { get; set; } = true;
-
     public List<GpuFanPoint> GpuFanPoints { get; set; } = new()
     {
         new GpuFanPoint(40, 30),
