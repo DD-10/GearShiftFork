@@ -507,7 +507,7 @@
                                             <TextBlock Text="{DynamicResource Str_Gpu_029}" Foreground="White"/>
                                         </Button>
                                         <Button x:Name="FanRevertButton" Content="{DynamicResource Str_Gpu_065}" Click="RevertFan_Click"
-                                                Style="{StaticResource GpuChipButton}" Margin="0,0,0,0"
+                                                Style="{StaticResource GpuResetButton}" Margin="0,0,0,0"
                                                 ToolTip="{DynamicResource Str_Gpu_097}"/>
                                         <TextBlock Text="{Binding GpuCurveStateText}" Style="{StaticResource MutedText}" FontSize="11.5"
                                                    TextAlignment="Center" Margin="8,0,0,0" VerticalAlignment="Center"/>
@@ -782,11 +782,11 @@
                                                     ToolTip="{DynamicResource Str_Gpu_107}"
                                                     AutomationProperties.Name="{DynamicResource Str_Gpu_125}"/>
                                             <Button x:Name="VfRevertButton" Content="{DynamicResource Str_Gpu_143}" Click="RevertVf_Click"
-                                                    Style="{StaticResource GpuChipButton}" Margin="0,0,0,8"
+                                                    Style="{StaticResource GpuResetButton}" Margin="0,0,0,8"
                                                     ToolTip="{DynamicResource Str_Gpu_144}"
                                                     AutomationProperties.Name="{DynamicResource Str_Gpu_143}"/>
                                             <Button x:Name="ClockRevertButton" Content="{DynamicResource Str_Gpu_069}" Click="RevertClock_Click"
-                                                    Style="{StaticResource GpuChipButton}" Margin="8,0,0,0"
+                                            Style="{StaticResource GpuResetButton}" Margin="8,0,0,0"
                                                     ToolTip="{DynamicResource Str_Gpu_109}"/>
                                         </WrapPanel>
                                     </StackPanel>
