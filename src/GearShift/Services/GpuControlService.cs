@@ -472,6 +472,7 @@ public sealed class GpuControlService : IDisposable
             {
                 IsAvailable = true,
                 Name = _gpuName,
+                DriverVersion = NonNvidiaGpuTelemetry.ReadDriverVersion(),
                 TemperatureC = temperature,
                 FanPercent = fanPercent,
                 FanRpm = fanRpm,

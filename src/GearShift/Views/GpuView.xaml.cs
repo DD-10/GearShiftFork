@@ -986,8 +986,8 @@ public partial class GpuView : UserControl, IPageActions
         if (!vm.GpuStartupCanBypassSafeMode) return;
 
         var confirm = ThemedMessageBox.Show(
-            L.Tr("Str_Gpu_152"),
-            L.Tr("Str_Gpu_150"),
+            L.T("Str_Gpu_169", "¿Activar el bypass de modo seguro?\n\nEsto permitirá que GearShift escriba en la GPU esta sesión aunque Windows esté en modo seguro. El bypass se desactiva al reiniciar."),
+            L.T("Str_Gpu_170", "Bypass de modo seguro"),
             MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (confirm == MessageBoxResult.Yes)
         {

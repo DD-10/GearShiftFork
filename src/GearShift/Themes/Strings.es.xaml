@@ -239,6 +239,7 @@
     <sys:String x:Key="Str_Gpu_009">CONTROL</sys:String>
     <sys:String x:Key="Str_Gpu_010">Perfiles de GPU</sys:String>
     <sys:String x:Key="Str_Gpu_011">Guarda la curva del ventilador y los relojes juntos para cambiar de ajuste con un clic. El motor vuelve a aplicar los ajustes al iniciar Windows.</sys:String>
+    <sys:String x:Key="Str_Gpu_012">Sin perfiles guardados</sys:String>
     <sys:String x:Key="Str_Gpu_013">Aplicar perfil</sys:String>
     <sys:String x:Key="Str_Gpu_014">Nombre del nuevo perfil</sys:String>
     <sys:String x:Key="Str_Gpu_015">Nombre del perfil, p. ej. «Silencioso»</sys:String>
@@ -276,7 +277,7 @@
     <sys:String x:Key="Str_Gpu_044">Requiere administrador</sys:String>
     <sys:String x:Key="Str_Gpu_045">Seguridad del ventilador</sys:String>
     <sys:String x:Key="Str_Gpu_046">NVAPI no dispone de curvas nativas: GearShift evalúa la temperatura cada 3 segundos y fija el nivel del ventilador.</sys:String>
-    <sys:String x:Key="Str_Gpu_047">Con el mínimo activo, la curva pide al menos un 30 % desde 55 °C; se puede desactivar y la gráfica muestra el resultado. A 83 °C o más se fuerza el 100 %. A 90 °C se detiene la curva y se devuelve el control automático al controlador para proteger la GPU.</sys:String>
+    <sys:String x:Key="Str_Gpu_047">A 83 °C o más se fuerza el 100 %. A 90 °C se detiene la curva y se devuelve el control automático al controlador para proteger la GPU.</sys:String>
     <sys:String x:Key="Str_Gpu_048">Con el programa cerrado, el motor en segundo plano sigue evaluando la curva del ventilador y reaplica relojes, voltaje y curva V/F al iniciar Windows. Si el motor no puede escribir (por ejemplo, sin administrador), la GPU conserva el último estado confirmado.</sys:String>
     <sys:String x:Key="Str_Gpu_049">PERFIL GLOBAL NVIDIA (NVAPI_DRS)</sys:String>
     <sys:String x:Key="Str_Gpu_050">ReBAR puede no cambiar nada o dar menos FPS en juegos antiguos. Si empeora, revierte.</sys:String>
@@ -724,7 +725,17 @@
     <sys:String x:Key="Str_GameEngine_054">Ilimitada</sys:String>
     <sys:String x:Key="Str_Gpu_143">Reset</sys:String>
     <sys:String x:Key="Str_Gpu_144">Restaura la curva V/F a sus valores de fábrica y borra el desplazamiento de memoria. El modo manual permanece activado.</sys:String>
-    <sys:String x:Key="Str_Gpu_150">Saltar modo seguro esta sesión</sys:String>
-    <sys:String x:Key="Str_Gpu_151">Permite que GearShift escriba en la GPU aunque Windows esté en modo seguro. Solo vale para esta sesión; al reiniciar se desactiva de nuevo.</sys:String>
-    <sys:String x:Key="Str_Gpu_152">¿Activar el bypass de modo seguro?\n\nEsto permitirá que GearShift escriba en la GPU esta sesión aunque Windows esté en modo seguro. El bypass se desactiva al reiniciar.</sys:String>
+    <sys:String x:Key="Str_Gpu_150">Base</sys:String>
+    <sys:String x:Key="Str_Gpu_151">Frecuencia de fábrica para este voltaje.</sys:String>
+    <sys:String x:Key="Str_Gpu_152">Curva de fábrica</sys:String>
+    <sys:String x:Key="Str_Gpu_153">Tu curva (aplicada)</sys:String>
+    <sys:String x:Key="Str_Gpu_159">Editor de curva del ventilador</sys:String>
+    <sys:String x:Key="Str_Gpu_160">Editor de curva de voltaje/frecuencia</sys:String>
+    <sys:String x:Key="Str_Gpu_161">Historial de temperatura y ventilador de GPU</sys:String>
+    <sys:String x:Key="Str_Gpu_164">Cambios pendientes</sys:String>
+    <sys:String x:Key="Str_Gpu_165">Punto de funcionamiento</sys:String>
+    <sys:String x:Key="Str_Gpu_167">Saltar modo seguro esta sesión</sys:String>
+    <sys:String x:Key="Str_Gpu_168">Permite que GearShift escriba en la GPU aunque Windows esté en modo seguro. Solo vale para esta sesión; al reiniciar se desactiva de nuevo.</sys:String>
+    <sys:String x:Key="Str_Gpu_169">¿Activar el bypass de modo seguro?\n\nEsto permitirá que GearShift escriba en la GPU esta sesión aunque Windows esté en modo seguro. El bypass se desactiva al reiniciar.</sys:String>
+    <sys:String x:Key="Str_Gpu_170">Bypass de modo seguro</sys:String>
 </ResourceDictionary>

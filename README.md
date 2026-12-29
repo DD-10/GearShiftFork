@@ -1,4 +1,4 @@
-﻿# GearShift 2.7.6
+# GearShift 2.7.7
 
 **Deep, customizable and complete windows optimization.**
 
@@ -117,3 +117,4 @@ tests/GearShift.AuditTests/ # Robustness, effects, game engine, and phase 3 audi
 ## License
 
 See the [LICENSE](LICENSE) file included with the application.
+

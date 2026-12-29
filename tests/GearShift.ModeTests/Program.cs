@@ -114,7 +114,153 @@ try
     if (guard2.Incidents != 0 || guard2.StartupDisabledByIncidents)
         throw new InvalidOperationException("Falló: ResetIncidents debe limpiar el contador.");
 
+    using (var guard3 = new GpuStartupGuard(guardDir, isSafeMode: () => false, now: () => now))
+    {
+        if (guard3.Incidents != 0)
+            throw new InvalidOperationException("Falló: el contador reiniciado debe persistir en disco.");
+    }
+
     Console.WriteLine("OK: guarda de arranque de GPU validado (marcador, estabilidad, incidencias, modo seguro).");
+
+    // Escenario: cierre/fallo durante la ventana de estabilidad. El marcador debe persistir y
+    // bloquear el siguiente arranque hasta que el usuario lo revalide.
+    var crashDir = Path.Combine(root, "gpu-crash-window");
+    Directory.CreateDirectory(crashDir);
+    using (var crashGuard = new GpuStartupGuard(crashDir, isSafeMode: () => false,
+        now: () => now, stabilityWindow: TimeSpan.FromMinutes(5)))
+    {
+        if (!crashGuard.BeginApply("perfil-crash", "GPU 1", "531.79"))
+            throw new InvalidOperationException("Falló: BeginApply debería escribir el marcador.");
+    }
+    // Dispose equivale a un cierre del motor antes de completar la ventana: no borra el marcador.
+    using (var rebooted = new GpuStartupGuard(crashDir, isSafeMode: () => false, now: () => now))
+    {
+        if (!rebooted.IsBlocked)
+            throw new InvalidOperationException("Falló: un marcador pendiente debe persistir tras reiniciar el motor/equipo.");
+        if (!rebooted.TryReadMarker(out var pending) || pending?.ProfileId != "perfil-crash")
+            throw new InvalidOperationException("Falló: el marcador pendiente debe conservar el perfil.");
+        if (rebooted.BeginApply("perfil-2", "GPU 1", "531.79"))
+            throw new InvalidOperationException("Falló: BeginApply debe rechazarse con un marcador pendiente.");
+        rebooted.ClearMarker();
+    }
+
+    // Escenario: incidencia dentro de la ventana de estabilidad. El marcador no se limpia.
+    var incidentDir = Path.Combine(root, "gpu-incident-window");
+    Directory.CreateDirectory(incidentDir);
+    using (var incidentGuard = new GpuStartupGuard(incidentDir, isSafeMode: () => false,
+        now: () => now, stabilityWindow: TimeSpan.FromSeconds(1)))
+    {
+        if (!incidentGuard.BeginApply("perfil-incidente", "GPU 1", "531.79"))
+            throw new InvalidOperationException("Falló: BeginApply debería escribir el marcador.");
+        incidentGuard.RecordIncident();
+        Thread.Sleep(TimeSpan.FromMilliseconds(1300));
+        if (!incidentGuard.IsBlocked)
+            throw new InvalidOperationException("Falló: una incidencia durante la ventana no debe limpiar el marcador.");
+        if (incidentGuard.Incidents != 1)
+            throw new InvalidOperationException("Falló: la incidencia debe persistirse.");
+        incidentGuard.ClearMarker();
+    }
+
+    // Escenario: marcador corrupto. Se detecta, bloquea la aplicación automática y se limpia.
+    var corruptDir = Path.Combine(root, "gpu-corrupt-marker");
+    Directory.CreateDirectory(corruptDir);
+    File.WriteAllText(Path.Combine(corruptDir, "gpu-startup-pending.json"), "{json roto");
+    using (var corruptGuard = new GpuStartupGuard(corruptDir, isSafeMode: () => false, now: () => now))
+    {
+        if (!corruptGuard.IsBlocked)
+            throw new InvalidOperationException("Falló: un marcador corrupto debe considerarse bloqueo seguro.");
+        if (!corruptGuard.MarkerCorrupt)
+            throw new InvalidOperationException("Falló: debe exponerse que el marcador está corrupto.");
+        if (corruptGuard.TryReadMarker(out _))
+            throw new InvalidOperationException("Falló: un marcador corrupto no debe leerse como válido.");
+        if (corruptGuard.BeginApply("perfil-x", "GPU 1", "531.79"))
+            throw new InvalidOperationException("Falló: no debe aplicarse nada con un marcador corrupto.");
+        corruptGuard.ClearMarker();
+        if (corruptGuard.IsBlocked)
+            throw new InvalidOperationException("Falló: ClearMarker debe limpiar también el marcador corrupto.");
+    }
+
+    // Escenario: bypass de modo seguro compartido entre UI y motor, limitado a la sesión actual.
+    var bypassDir = Path.Combine(root, "gpu-bypass");
+    Directory.CreateDirectory(bypassDir);
+    var tokenA = "sesion-actual";
+    var tokenB = "sesion-tras-reinicio";
+    using var uiGuard = new GpuStartupGuard(bypassDir, isSafeMode: () => true, now: () => now,
+        sessionToken: () => tokenA);
+    using var engineGuard = new GpuStartupGuard(bypassDir, isSafeMode: () => true, now: () => now,
+        sessionToken: () => tokenA);
+    if (!engineGuard.IsSafeMode)
+        throw new InvalidOperationException("Falló: el motor debe detectar modo seguro.");
+    uiGuard.BypassSafeMode();
+    if (engineGuard.IsSafeMode || !engineGuard.BypassSafeModeActive)
+        throw new InvalidOperationException("Falló: el bypass debe ser visible para el motor en la misma sesión.");
+    if (!engineGuard.BeginApply("perfil-bypass", "GPU 1", "531.79"))
+        throw new InvalidOperationException("Falló: con bypass activo debe permitirse BeginApply.");
+    engineGuard.ClearMarker();
+    using var nextBootGuard = new GpuStartupGuard(bypassDir, isSafeMode: () => true, now: () => now,
+        sessionToken: () => tokenB);
+    if (!nextBootGuard.IsSafeMode || nextBootGuard.BypassSafeModeActive)
+        throw new InvalidOperationException("Falló: el bypass no debe sobrevivir a un reinicio de sesión.");
+
+    // Escenario: sesión de perfil activo para detectar apagados/cierres inesperados.
+    var activeDir = Path.Combine(root, "gpu-active-session");
+    Directory.CreateDirectory(activeDir);
+    using (var activeGuard = new GpuStartupGuard(activeDir, isSafeMode: () => false, now: () => now,
+        sessionToken: () => tokenA))
+    {
+        if (!activeGuard.MarkProfileActive("perfil-activo", "GPU 1", "531.79"))
+            throw new InvalidOperationException("Falló: debería guardarse la sesión activa.");
+    }
+    using (var reloaded = new GpuStartupGuard(activeDir, isSafeMode: () => false, now: () => now,
+        sessionToken: () => tokenB))
+    {
+        if (!reloaded.TryReadActiveProfile(out var active) || active?.ProfileId != "perfil-activo"
+            || active.SessionToken != tokenA || active.GpuId != "GPU 1")
+            throw new InvalidOperationException("Falló: la sesión activa debe persistir con su token.");
+        reloaded.ClearActiveProfile();
+        if (reloaded.TryReadActiveProfile(out _))
+            throw new InvalidOperationException("Falló: ClearActiveProfile debe limpiar la sesión activa.");
+    }
+
+    Console.WriteLine("OK: escenarios de fallo, corrupción, bypass y sesión activa validados.");
+
+    // Validación de perfil de arranque: solo tras aplicar y superar la ventana sin incidencias.
+    var validationDir = Path.Combine(root, "gpu-validation");
+    Directory.CreateDirectory(validationDir);
+    var validationNow = DateTimeOffset.UtcNow;
+    var validation = new GpuProfileValidationStore(validationDir,
+        now: () => validationNow, stabilityWindow: TimeSpan.FromSeconds(120));
+    if (validation.IsValidated("perfil-1", "GPU 1", "531.79"))
+        throw new InvalidOperationException("Falló: sin aplicar no puede estar validado.");
+    if (!validation.StartValidation("perfil-1", "GPU 1", "531.79"))
+        throw new InvalidOperationException("Falló: debería registrarse una validación pendiente.");
+    if (!validation.HasPending || validation.IsValidated("perfil-1", "GPU 1", "531.79"))
+        throw new InvalidOperationException("Falló: la validación no debe completarse antes de la ventana.");
+    if (validation.PromoteIfStable())
+        throw new InvalidOperationException("Falló: PromoteIfStable no debe validar antes de tiempo.");
+    validationNow = validationNow.AddSeconds(121);
+    if (!validation.PromoteIfStable())
+        throw new InvalidOperationException("Falló: PromoteIfStable debería validar tras la ventana.");
+    if (validation.HasPending || !validation.IsValidated("perfil-1", "GPU 1", "531.79"))
+        throw new InvalidOperationException("Falló: el perfil debería quedar validado.");
+    if (validation.IsValidated("perfil-1", "GPU 1", "550.00")
+        || validation.IsValidated("perfil-1", "GPU 2", "531.79")
+        || validation.IsValidated("perfil-2", "GPU 1", "531.79"))
+        throw new InvalidOperationException("Falló: la validación debe atarse a perfil, GPU y controlador.");
+
+    var validationReloaded = new GpuProfileValidationStore(validationDir,
+        now: () => validationNow, stabilityWindow: TimeSpan.FromSeconds(120));
+    if (!validationReloaded.IsValidated("perfil-1", "GPU 1", "531.79"))
+        throw new InvalidOperationException("Falló: la validación debe persistir entre sesiones.");
+
+    if (!validation.StartValidation("perfil-1", "GPU 1", "550.00"))
+        throw new InvalidOperationException("Falló: debería iniciarse la revalidación.");
+    validation.CancelPending();
+    validationNow = validationNow.AddSeconds(121);
+    if (validation.PromoteIfStable() || validation.IsValidated("perfil-1", "GPU 1", "550.00"))
+        throw new InvalidOperationException("Falló: una incidencia debe cancelar la validación pendiente.");
+
+    Console.WriteLine("OK: validación de perfil de arranque (ventana, incidencias, hardware) validada.");
     return 0;
 }
 finally

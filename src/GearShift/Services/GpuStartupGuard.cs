@@ -1,24 +1,15 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 
 namespace GearShift.Services;
 
 /// <summary>
-/// Guarda el arranque de la personalización de GPU para evitar bucles de bloqueo
-/// cuando una configuración guardada es inestable y "aplicar al arranque" está activo.
-///
-/// Responsabilidades:
-///   · Escribir de forma atómica (volcado a disco) un marcador "aplicando en curso"
-///     con el identificador del perfil, la marca de tiempo, la GPU y el controlador
-///     antes de aplicar anything al arrancar.
-///   · Mantener el marcador durante una ventana de estabilidad (120 s). Si el motor se
-///     cierra o se reinicia antes de que termine, el marcador persiste y el siguiente
-///     arranque se bloquea.
-///   · Contabilizar incidencias duraderas (restablecimiento del controlador/TDR, fallo
-///     del motor). Tras dos incidencias se deshabilita "aplicar al arranque".
-///   · Detectar modo seguro para omitir las escrituras de GPU.
+/// Guarda el arranque de la personalización de GPU para evitar bucles de bloqueo cuando
+/// una configuración guardada es inestable y "aplicar al arranque" está activo.
 /// </summary>
 public sealed class GpuStartupGuard : IDisposable
 {
@@ -27,222 +18,362 @@ public sealed class GpuStartupGuard : IDisposable
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-    private readonly string _directory;
     private readonly string _markerPath;
     private readonly string _incidentsPath;
+    private readonly string _bypassPath;
+    private readonly string _activePath;
     private readonly Func<bool> _isSafeMode;
     private readonly Func<DateTimeOffset> _now;
+    private readonly Func<string> _sessionToken;
+    private readonly TimeSpan _stabilityWindow;
+    private readonly object _sync = new();
 
     private Timer? _windowTimer;
-    private readonly TimeSpan _stabilityWindow;
     private int _incidents;
     private bool _disposed;
-    // Bypass de modo seguro solo para la sesión actual (memoria, no persistido).
-    private bool _bypassSafeMode;
-
-    /// <summary>Indica si el usuario ha activado el bypass manual de modo seguro esta sesión.</summary>
-    public bool BypassSafeModeActive => _bypassSafeMode;
+    private bool _markerCorrupt;
+    private string _lastError = "";
+    private string? _blockedProfileId;
+    private DateTimeOffset? _blockedSince;
+    private string? _blockedGpuId;
+    private string? _blockedDriverVersion;
 
     public GpuStartupGuard(string directory, Func<bool>? isSafeMode = null, Func<DateTimeOffset>? now = null,
-        TimeSpan? stabilityWindow = null)
+        TimeSpan? stabilityWindow = null, Func<string>? sessionToken = null)
     {
-        _directory = directory;
         _markerPath = Path.Combine(directory, "gpu-startup-pending.json");
         _incidentsPath = Path.Combine(directory, "gpu-startup-incidents.txt");
+        _bypassPath = Path.Combine(directory, "gpu-safemode-bypass.txt");
+        _activePath = Path.Combine(directory, "gpu-profile-active.json");
         _isSafeMode = isSafeMode ?? IsSafeModeDefault;
         _now = now ?? (() => DateTimeOffset.UtcNow);
+        _sessionToken = sessionToken ?? DefaultSessionToken;
         _stabilityWindow = stabilityWindow ?? TimeSpan.FromSeconds(StabilityWindowSeconds);
-        // Lee el estado duradero desde disco: el motor y la UI usan instancias distintas
-        // del guarda sobre el mismo directorio, así que las propiedades deben reflejar
-        // siempre lo que hay escrito en los archivos, no una copia en memoria.
-        TryReadMarker(out _);
         _incidents = ReadIncidentsFromDisk();
+        lock (_sync) RefreshMarkerFieldsCore(out _);
     }
 
-    /// <summary>Hay un marcador pendiente: el arranque anterior no terminó la ventana de estabilidad.</summary>
-    public bool IsBlocked => TryReadMarker(out _);
+    /// <summary>Hay un marcador pendiente (válido o corrupto): el arranque anterior no terminó la ventana.</summary>
+    public bool IsBlocked
+    {
+        get
+        {
+            lock (_sync)
+            {
+                RefreshMarkerFieldsCore(out var exists);
+                return exists;
+            }
+        }
+    }
 
-    /// <summary>
-    /// El sistema está en modo seguro: no se deben escribir valores en la GPU.
-    /// Devuelve false si el usuario activó el bypass manual esta sesión.
-    /// </summary>
-    public bool IsSafeMode => _isSafeMode() && !_bypassSafeMode;
+    /// <summary>El marcador existe pero no se pudo leer como JSON válido.</summary>
+    public bool MarkerCorrupt
+    {
+        get { lock (_sync) return _markerCorrupt; }
+    }
 
-    /// <summary>Número de incidencias registradas (persistido; se re-lee desde disco).</summary>
-    public int Incidents => _incidents;
+    /// <summary>El sistema está en modo seguro y no se deben escribir valores en la GPU.</summary>
+    public bool IsSafeMode => _isSafeMode() && !BypassSafeModeActive;
+
+    /// <summary>Número de incidencias registradas (persistido y releído desde disco).</summary>
+    public int Incidents
+    {
+        get
+        {
+            lock (_sync)
+            {
+                if (File.Exists(_incidentsPath)) _incidents = ReadIncidentsFromDisk();
+                return _incidents;
+            }
+        }
+    }
 
     /// <summary>Tras dos incidencias se deshabilitó aplicar al arranque.</summary>
-    public bool StartupDisabledByIncidents => _incidents >= MaxIncidents;
+    public bool StartupDisabledByIncidents => Incidents >= MaxIncidents;
 
     /// <summary>Perfil del marcador pendiente, si lo hay.</summary>
-    public string? BlockedProfileId { get; private set; }
+    public string? BlockedProfileId { get { lock (_sync) return _blockedProfileId; } }
 
     /// <summary>Momento en que se escribió el marcador pendiente, si lo hay.</summary>
-    public DateTimeOffset? BlockedSince { get; private set; }
+    public DateTimeOffset? BlockedSince { get { lock (_sync) return _blockedSince; } }
 
     /// <summary>GPU del marcador pendiente, si lo hay.</summary>
-    public string? BlockedGpuId { get; private set; }
+    public string? BlockedGpuId { get { lock (_sync) return _blockedGpuId; } }
 
     /// <summary>Controlador del marcador pendiente, si lo hay.</summary>
-    public string? BlockedDriverVersion { get; private set; }
+    public string? BlockedDriverVersion { get { lock (_sync) return _blockedDriverVersion; } }
+
+    /// <summary>Último error de escritura/borrado duradero; vacío si no hubo.</summary>
+    public string LastError { get { lock (_sync) return _lastError; } }
 
     /// <summary>La ventana de estabilidad está en curso.</summary>
-    public bool StabilityWindowActive => _windowTimer is not null;
+    public bool StabilityWindowActive { get { lock (_sync) return _windowTimer is not null; } }
 
     public event Action? StateChanged = delegate { };
 
-    /// <summary>Lee el marcador pendiente si existe y rellena las propiedades Blocked*.</summary>
+    /// <summary>Lee el marcador pendiente si es válido y actualiza las propiedades Blocked*.</summary>
     public bool TryReadMarker(out StartupMarker? marker)
     {
-        marker = null;
-        try
+        lock (_sync)
         {
-            if (!File.Exists(_markerPath)) return false;
-            var json = File.ReadAllText(_markerPath);
-            marker = JsonSerializer.Deserialize<StartupMarker>(json, JsonOptions);
-            if (marker is not null)
-            {
-                BlockedProfileId = marker.ProfileId;
-                BlockedGpuId = marker.GpuId;
-                BlockedDriverVersion = marker.DriverVersion;
-                BlockedSince = marker.TimestampUtc;
-            }
+            RefreshMarkerFieldsCore(out _, out marker);
             return marker is not null;
         }
-        catch { return false; }
     }
 
     /// <summary>
-    /// Inicia una aplicación al arranque. Escribe el marcador de forma atómica y
-    /// arranca la ventana de estabilidad. Devuelve false si ya hay un bloqueo o el
-    /// equipo está en modo seguro.
+    /// Inicia una aplicación al arranque. Escribe el marcador de forma atómica y sincronizada
+    /// con disco y arranca la ventana de estabilidad.
     /// </summary>
     public bool BeginApply(string profileId, string gpuId, string driverVersion)
     {
-        if (IsBlocked) return false;
-        if (_isSafeMode() && !_bypassSafeMode) return false;
-
-        var marker = new StartupMarker
+        var changed = false;
+        lock (_sync)
         {
-            ProfileId = profileId,
-            GpuId = gpuId,
-            DriverVersion = driverVersion,
-            TimestampUtc = _now()
-        };
-        WriteMarkerAtomic(marker);
+            if (_disposed) return false;
+            if (File.Exists(_markerPath)) return false;
+            if (_isSafeMode() && !BypassSafeModeActiveCore()) return false;
 
-        BlockedProfileId = profileId;
-        BlockedSince = marker.TimestampUtc;
-        BlockedGpuId = gpuId;
-        BlockedDriverVersion = driverVersion;
+            var marker = new StartupMarker
+            {
+                ProfileId = profileId,
+                GpuId = gpuId,
+                DriverVersion = driverVersion,
+                TimestampUtc = _now()
+            };
+            if (!DurableIo.WriteAllTextAtomic(_markerPath, JsonSerializer.Serialize(marker, JsonOptions), out var error))
+            {
+                _lastError = error;
+                return false;
+            }
 
-        _windowTimer?.Dispose();
-        _windowTimer = new Timer(_ => OnStabilityWindowElapsed(), null,
-            _stabilityWindow, Timeout.InfiniteTimeSpan);
+            _lastError = "";
+            _blockedProfileId = profileId;
+            _blockedSince = marker.TimestampUtc;
+            _blockedGpuId = gpuId;
+            _blockedDriverVersion = driverVersion;
+            _markerCorrupt = false;
 
-        StateChanged?.Invoke();
+            DisposeTimerCore();
+            _windowTimer = new Timer(_ => OnStabilityWindowElapsed(), null,
+                _stabilityWindow, Timeout.InfiniteTimeSpan);
+            changed = true;
+        }
+        if (changed) StateChanged?.Invoke();
         return true;
     }
 
     private void OnStabilityWindowElapsed()
     {
-        _windowTimer = null;
-        try
-        {
-            if (File.Exists(_markerPath)) File.Delete(_markerPath);
-        }
-        catch { }
-
-        BlockedProfileId = null;
-        BlockedSince = null;
-        BlockedGpuId = null;
-        BlockedDriverVersion = null;
-        _incidents = 0; // El perfil superó la ventana de estabilidad: queda validado.
-
-        StateChanged?.Invoke();
+        if (CompleteWindowCore(fromTimer: true)) StateChanged?.Invoke();
     }
 
-    /// <summary>
-    /// Registra una incidencia mientras un perfil está activo (restablecimiento del
-    /// controlador/TDR, fallo del motor, apagado inesperado). Tras dos incidencias se
-    /// deshabilita aplicar al arranque.
-    /// </summary>
+    private bool CompleteWindowCore(bool fromTimer)
+    {
+        lock (_sync)
+        {
+            if (fromTimer && (_disposed || _windowTimer is null)) return false;
+            DisposeTimerCore();
+            if (!DurableIo.DeleteIfExists(_markerPath, out var error))
+            {
+                _lastError = error;
+                return false;
+            }
+            _lastError = "";
+            ClearBlockedFieldsCore();
+            ResetIncidentsCore();
+            return true;
+        }
+    }
+
+    /// <summary>Registra una incidencia mientras un perfil está activo (TDR, fallo del motor, apagado).</summary>
     public void RecordIncident()
     {
-        _incidents = ReadIncidentsFromDisk() + 1;
-        try
+        var changed = false;
+        lock (_sync)
         {
-            Directory.CreateDirectory(_directory);
-            File.WriteAllText(_incidentsPath, _incidents.ToString());
-        }
-        catch { }
+            var count = Math.Min(MaxIncidents, ReadIncidentsFromDisk() + 1);
+            if (DurableIo.WriteAllTextAtomic(_incidentsPath, count.ToString(), out var error))
+                _lastError = "";
+            else
+                _lastError = error;
+            _incidents = count;
 
-        if (_incidents >= MaxIncidents)
-        {
-            StateChanged?.Invoke();
+            // Una incidencia durante la ventana invalida la aplicación: el marcador se conserva
+            // para que el siguiente arranque bloquee la reaplicación automática.
+            if (_windowTimer is not null) DisposeTimerCore();
+            changed = true;
         }
+        if (changed) StateChanged?.Invoke();
     }
 
-    /// <summary>Elimina el marcador y detiene la ventana de estabilidad (aplicación completada con éxito).</summary>
+    /// <summary>Completa la ventana de estabilidad y limpia marcador e incidencias.</summary>
     public void CompleteStabilityWindow()
     {
-        _windowTimer?.Dispose();
-        _windowTimer = null;
-        try
-        {
-            if (File.Exists(_markerPath)) File.Delete(_markerPath);
-        }
-        catch { }
-
-        BlockedProfileId = null;
-        BlockedSince = null;
-        BlockedGpuId = null;
-        BlockedDriverVersion = null;
-        _incidents = 0;
-
-        StateChanged?.Invoke();
+        if (CompleteWindowCore(fromTimer: false)) StateChanged?.Invoke();
     }
 
-    /// <summary>Elimina el marcador sin completar la ventana (por ejemplo, el usuario desactivó el arranque).</summary>
+    /// <summary>Elimina el marcador sin completar la ventana (p. ej. el usuario desactivó el arranque).</summary>
     public void ClearMarker()
     {
-        _windowTimer?.Dispose();
-        _windowTimer = null;
-        try
+        lock (_sync)
         {
-            if (File.Exists(_markerPath)) File.Delete(_markerPath);
+            DisposeTimerCore();
+            if (!DurableIo.DeleteIfExists(_markerPath, out var error))
+                _lastError = error;
+            else
+                _lastError = "";
+            ClearBlockedFieldsCore();
         }
-        catch { }
-
-        BlockedProfileId = null;
-        BlockedSince = null;
-        BlockedGpuId = null;
-        BlockedDriverVersion = null;
-
         StateChanged?.Invoke();
     }
 
     /// <summary>Reinicia el contador de incidencias (por ejemplo, tras una revalidación manual).</summary>
     public void ResetIncidents()
     {
-        _incidents = 0;
-        try
-        {
-            Directory.CreateDirectory(_directory);
-            File.WriteAllText(_incidentsPath, "0");
-        }
-        catch { }
+        lock (_sync) ResetIncidentsCore();
         StateChanged?.Invoke();
     }
 
     /// <summary>
-    /// Activa el bypass manual de modo seguro para la sesión actual. Permite escrituras
-    /// de GPU a pesar de estar en modo seguro. Solo en memoria; se pierde al reiniciar.
+    /// Activa el bypass manual de modo seguro para la sesión de Windows actual. Se guarda en
+    /// disco con el identificador de arranque para que el motor (otro proceso) lo respete;
+    /// un reinicio cambia el identificador y deja el bypass sin efecto.
     /// </summary>
     public void BypassSafeMode()
     {
-        _bypassSafeMode = true;
+        lock (_sync)
+        {
+            if (!DurableIo.WriteAllTextAtomic(_bypassPath, _sessionToken(), out var error))
+                _lastError = error;
+            else
+                _lastError = "";
+        }
         StateChanged?.Invoke();
+    }
+
+    /// <summary>Indica si el bypass de modo seguro está activo en la sesión actual.</summary>
+    public bool BypassSafeModeActive
+    {
+        get { lock (_sync) return BypassSafeModeActiveCore(); }
+    }
+
+    private bool BypassSafeModeActiveCore()
+    {
+        try
+        {
+            if (!File.Exists(_bypassPath)) return false;
+            var stored = File.ReadAllText(_bypassPath).Trim();
+            return stored.Length > 0 && string.Equals(stored, _sessionToken(), StringComparison.Ordinal);
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Registra el perfil activo actual para detectar cierres o apagados inesperados.</summary>
+    public bool MarkProfileActive(string profileId, string gpuId, string driverVersion)
+    {
+        lock (_sync)
+        {
+            var record = new ActiveProfileInfo
+            {
+                ProfileId = profileId,
+                GpuId = gpuId,
+                DriverVersion = driverVersion,
+                StartedUtc = _now(),
+                SessionToken = _sessionToken()
+            };
+            var ok = DurableIo.WriteAllTextAtomic(_activePath, JsonSerializer.Serialize(record, JsonOptions), out var error);
+            _lastError = ok ? "" : error;
+            return ok;
+        }
+    }
+
+    /// <summary>Lee el último perfil activo registrado, si lo hay.</summary>
+    public bool TryReadActiveProfile(out ActiveProfileInfo? info)
+    {
+        lock (_sync)
+        {
+            info = null;
+            try
+            {
+                if (!File.Exists(_activePath)) return false;
+                var parsed = JsonSerializer.Deserialize<ActiveProfileInfo>(File.ReadAllText(_activePath), JsonOptions);
+                if (parsed is null || string.IsNullOrWhiteSpace(parsed.ProfileId)) return false;
+                info = parsed;
+                return true;
+            }
+            catch { return false; }
+        }
+    }
+
+    /// <summary>Limpia el registro de perfil activo.</summary>
+    public void ClearActiveProfile()
+    {
+        lock (_sync)
+        {
+            if (!DurableIo.DeleteIfExists(_activePath, out var error)) _lastError = error;
+            else _lastError = "";
+        }
+    }
+
+    private void RefreshMarkerFieldsCore(out bool exists)
+        => RefreshMarkerFieldsCore(out exists, out _);
+
+    private void RefreshMarkerFieldsCore(out bool exists, out StartupMarker? marker)
+    {
+        marker = null;
+        try
+        {
+            exists = File.Exists(_markerPath);
+            if (!exists)
+            {
+                _markerCorrupt = false;
+                ClearBlockedFieldsCore();
+                return;
+            }
+            var json = File.ReadAllText(_markerPath);
+            var parsed = JsonSerializer.Deserialize<StartupMarker>(json, JsonOptions);
+            if (parsed is null || string.IsNullOrWhiteSpace(parsed.ProfileId))
+            {
+                _markerCorrupt = true;
+                ClearBlockedFieldsCore();
+                return;
+            }
+            marker = parsed;
+            _markerCorrupt = false;
+            _blockedProfileId = parsed.ProfileId;
+            _blockedGpuId = parsed.GpuId;
+            _blockedDriverVersion = parsed.DriverVersion;
+            _blockedSince = parsed.TimestampUtc;
+        }
+        catch
+        {
+            exists = File.Exists(_markerPath);
+            _markerCorrupt = exists;
+            ClearBlockedFieldsCore();
+        }
+    }
+
+    private void ClearBlockedFieldsCore()
+    {
+        _blockedProfileId = null;
+        _blockedSince = null;
+        _blockedGpuId = null;
+        _blockedDriverVersion = null;
+    }
+
+    private void DisposeTimerCore()
+    {
+        var timer = _windowTimer;
+        _windowTimer = null;
+        timer?.Dispose();
+    }
+
+    private void ResetIncidentsCore()
+    {
+        _incidents = 0;
+        if (!DurableIo.DeleteIfExists(_incidentsPath, out var error)) _lastError = error;
+        else _lastError = "";
     }
 
     private int ReadIncidentsFromDisk()
@@ -256,22 +387,6 @@ public sealed class GpuStartupGuard : IDisposable
         return 0;
     }
 
-    private void WriteMarkerAtomic(StartupMarker marker)
-    {
-        try
-        {
-            Directory.CreateDirectory(_directory);
-            var tmp = _markerPath + ".tmp";
-            var json = JsonSerializer.Serialize(marker, JsonOptions);
-            File.WriteAllText(tmp, json);
-            // Volcado explícito a disco antes de reemplazar: el marcador debe sobrevivir
-            // un apagado inesperado del motor o del equipo.
-            if (File.Exists(_markerPath)) File.Delete(_markerPath);
-            File.Move(tmp, _markerPath, overwrite: true);
-        }
-        catch { }
-    }
-
     private static bool IsSafeModeDefault()
     {
         try
@@ -282,11 +397,35 @@ public sealed class GpuStartupGuard : IDisposable
         catch { return false; }
     }
 
+    /// <summary>Identificador estable del arranque actual de Windows (hora de arranque).</summary>
+    private static string DefaultSessionToken()
+    {
+        try
+        {
+            // SystemTimeOfDayInformation = 3; BootTime es un FILETIME en los primeros 8 bytes.
+            var info = new byte[48];
+            var status = NativeMethods.NtQuerySystemInformation(3, info, info.Length, out _);
+            if (status == 0)
+            {
+                var bootFileTime = BitConverter.ToInt64(info, 0);
+                return bootFileTime.ToString();
+            }
+        }
+        catch { }
+
+        // Respaldo: hora de arranque aproximada (redondeada a 10 minutos).
+        var boot = DateTimeOffset.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64);
+        return (boot.ToUnixTimeSeconds() / 600).ToString();
+    }
+
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
-        _windowTimer?.Dispose();
+        lock (_sync)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            DisposeTimerCore();
+        }
     }
 }
 
@@ -299,8 +438,67 @@ public sealed class StartupMarker
     public DateTimeOffset TimestampUtc { get; set; }
 }
 
+/// <summary>Perfil activo registrado para detectar cierres o apagados inesperados.</summary>
+public sealed class ActiveProfileInfo
+{
+    public string ProfileId { get; set; } = "";
+    public string GpuId { get; set; } = "";
+    public string DriverVersion { get; set; } = "";
+    public DateTimeOffset StartedUtc { get; set; }
+    public string SessionToken { get; set; } = "";
+}
+
+/// <summary>Escritura atómica con volcado explícito a disco para el estado crítico de GPU.</summary>
+internal static class DurableIo
+{
+    public static bool WriteAllTextAtomic(string path, string content, out string error)
+    {
+        error = "";
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            var directory = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+            var bytes = Encoding.UTF8.GetBytes(content);
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                4096, FileOptions.WriteThrough))
+            {
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(temp, path, overwrite: true);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            try { if (File.Exists(temp)) File.Delete(temp); } catch { }
+            return false;
+        }
+    }
+
+    public static bool DeleteIfExists(string path, out string error)
+    {
+        error = "";
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+}
+
 internal static class NativeMethods
 {
-    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = false)]
+    [DllImport("user32.dll", SetLastError = false)]
     public static extern int GetSystemMetrics(int nIndex);
+
+    [DllImport("ntdll.dll")]
+    public static extern int NtQuerySystemInformation(int systemInformationClass, byte[] systemInformation,
+        int systemInformationLength, out int returnLength);
 }

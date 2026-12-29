@@ -130,8 +130,8 @@ public sealed partial class MainViewModel
     public string GpuFanCapabilityText => !GpuStatus.IsAvailable || GpuStatus.IsReadOnlyNonNvidia
         ? L.Tr("Control de ventilador exclusivo de NVIDIA NVAPI.")
         : GpuStatus.CanStopFanAtIdle
-            ? L.Tr("Esta GPU puede parar el ventilador en reposo: por debajo de 55 °C se usa tu curva tal cual.")
-            : L.Tr("El controlador exige un giro mínimo del {0}%. Por debajo de 55 °C se usa tu curva tal cual.", GpuStatus.FanMinimumLevel);
+            ? L.Tr("Esta GPU puede parar el ventilador en reposo: se respeta tu curva.")
+            : L.Tr("El controlador exige un giro mínimo del {0}%: se respeta tu curva.", GpuStatus.FanMinimumLevel);
     public string GpuCoreClockText => GpuStatus.IsAvailable && GpuStatus.SupportsControl ? $"{GpuStatus.CoreClockMhz:N0} MHz" : "—";
     public string GpuMemoryClockText => GpuStatus.IsAvailable && GpuStatus.SupportsControl ? $"{GpuStatus.MemoryClockMhz:N0} MHz" : "—";
     public string GpuVoltageText => !GpuStatus.IsAvailable || !GpuStatus.SupportsControl || GpuStatus.VoltageMv <= 0
@@ -591,6 +591,7 @@ public sealed partial class MainViewModel
     }
 
     private readonly GpuStartupGuard _gpuStartupGuard = new(AppDataPaths.SharedDirectory);
+    private readonly GpuProfileValidationStore _gpuStartupValidation = new(AppDataPaths.SharedDirectory);
 
     /// <summary>Identificador del perfil que se aplicará al iniciar Windows (vacío = ninguno).</summary>
     public string GpuStartupSelectedProfileId
@@ -644,6 +645,25 @@ public sealed partial class MainViewModel
 
     /// <summary>Marca de agua mostrada cuando no hay perfil seleccionado para el arranque.</summary>
     public string GpuStartupNoProfileText => L.Tr("Sin perfil");
+
+    /// <summary>Estado de validación del perfil seleccionado para el arranque.</summary>
+    public string GpuStartupValidationText
+    {
+        get
+        {
+            var profileId = Settings.GpuStartupProfileId;
+            if (string.IsNullOrEmpty(profileId))
+                return L.Tr("Sin perfil seleccionado para validar.");
+            var profile = GpuProfiles.FirstOrDefault(p => p.Id == profileId);
+            if (profile is null)
+                return L.Tr("Perfil no encontrado: elige otro perfil para el arranque.");
+            var validated = _gpuStartupValidation.IsValidated(
+                profile.Id, GpuStatus.Name, GpuStatus.DriverVersion, profile.ComputeFingerprint());
+            return validated
+                ? L.Tr("Validado: el perfil puede aplicarse al arrancar.")
+                : L.Tr("Pendiente de validación: aplica el perfil y espera 120 s sin incidencias.");
+        }
+    }
 
     /// <summary>Notifica que el estado de arranque puede haber cambiado (se llama desde la UI al cargar la página).</summary>
     public void RefreshGpuStartupStatus() => OnPropertyChanged(nameof(GpuStartupStatusText));
@@ -699,6 +719,15 @@ public sealed partial class MainViewModel
         StatusText = L.Tr("Perfil «{0}» aplicado.", profile.Name);
         GpuResultText = StatusText;
         OnPropertyChanged(nameof(SelectedGpuProfileDetail));
+        // El perfil queda en validación pendiente: solo podrá activarse para el arranque
+        // después de sobrevivir a la ventana de estabilidad sin incidencias.
+        _gpuStartupValidation.StartValidation(
+            profile.Id,
+            GpuStatus.Name,
+            GpuStatus.DriverVersion,
+            profile.ComputeFingerprint());
+        OnPropertyChanged(nameof(GpuStartupValidationText));
+        OnPropertyChanged(nameof(GpuStartupStatusText));
     }
 
     // ---------- Configuración ----------

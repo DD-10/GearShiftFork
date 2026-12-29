@@ -9,5 +9,6 @@
     <Compile Include="..\..\src\GearShift\Services\AppMode.cs" Link="AppMode.cs" />
     <Compile Include="..\..\src\GearShift\Models\GpuModels.cs" Link="GpuModels.cs" />
     <Compile Include="..\..\src\GearShift\Services\GpuStartupGuard.cs" Link="GpuStartupGuard.cs" />
+    <Compile Include="..\..\src\GearShift\Services\GpuProfileValidationStore.cs" Link="GpuProfileValidationStore.cs" />
   </ItemGroup>
 </Project>

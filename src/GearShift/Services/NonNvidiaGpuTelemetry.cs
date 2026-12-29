@@ -31,6 +31,14 @@ internal static class NonNvidiaGpuTelemetry
         @"(?:^|_)luid_0x(?<high>[0-9a-f]{8})_0x(?<low>[0-9a-f]{8})(?=_|$)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+    /// <summary>Devuelve la versión del controlador de vídeo desde WMI, con caché.</summary>
+    internal static string ReadDriverVersion()
+    {
+        if (!string.IsNullOrWhiteSpace(_cachedDriver)) return _cachedDriver;
+        EnsureAdapterMetadata();
+        return _cachedDriver;
+    }
+
     public static GpuSnapshot Read()
     {
         EnsureAdapterMetadata();

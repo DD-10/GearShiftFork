@@ -1,4 +1,7 @@
 ORIGEN	SOURCE
+A 83 °C o más se fuerza el 100 %. A 90 °C se detiene la curva y se devuelve el control automático al controlador para proteger la GPU.	At 83 °C or higher, 100 % is forced. At 90 °C the curve stops and control returns to the driver's automatic mode to protect the GPU.
+El controlador exige un giro mínimo del {0}%: se respeta tu curva.	The driver requires a minimum speed of {0}%: your curve is respected.
+Esta GPU puede parar el ventilador en reposo: se respeta tu curva.	This GPU can stop the fan at idle: your curve is respected.
 No se pudo asociar la telemetría de carga y VRAM de Windows con certeza a esta GPU.	Windows GPU load and VRAM telemetry could not be reliably matched to this adapter.
 Qué limpiar	What to clean
 Solo cachés y temporales. Tus documentos y sesiones abiertas se conservan.	Caches and temporary files only. Your documents and open sessions are preserved.
@@ -125,6 +128,10 @@ CONTROL	CONTROL
 Perfiles de GPU	GPU profiles
 Guarda la curva del ventilador y los relojes juntos para cambiar de ajuste con un clic. El motor vuelve a aplicar los ajustes al iniciar Windows.	Saves the fan curve and clocks together so you can switch settings in one click. The engine re-applies the settings when Windows starts.
 Sin perfiles guardados	No saved profiles
+Sin perfil seleccionado para validar.	No startup profile selected to validate.
+Perfil no encontrado: elige otro perfil para el arranque.	Profile not found: choose another profile for startup.
+Validado: el perfil puede aplicarse al arrancar.	Validated: the profile can be applied at startup.
+Pendiente de validación: aplica el perfil y espera 120 s sin incidencias.	Pending validation: apply the profile and wait 120 s without incidents.
 Aplicar perfil	Apply profile
 Nombre del nuevo perfil	New profile name
 Nombre del perfil, p. ej. «Silencioso»	Profile name, e.g. “Silent”
@@ -159,7 +166,6 @@ Se aplican por separado; no modifican ninguna curva.	Applied separately; they do
 Requiere administrador	Requires administrator
 Seguridad del ventilador	Fan safety
 NVAPI no dispone de curvas nativas: GearShift evalúa la temperatura cada 3 segundos y fija el nivel del ventilador.	NVAPI has no native curves: GearShift reads the temperature every 3 seconds and sets the fan level.
-Con el mínimo activo, la curva pide al menos un 30 % desde 55 °C; se puede desactivar y la gráfica muestra el resultado. A 83 °C o más se fuerza el 100 %. A 90 °C se detiene la curva y se devuelve el control automático al controlador para proteger la GPU.	With the minimum enabled, the curve asks for at least 30 % from 55 °C; you can turn it off and the chart shows the result. At 83 °C or higher, 100 % is forced. At 90 °C the curve stops and control returns to the driver's automatic mode to protect the GPU.
 Con el programa cerrado, el motor en segundo plano sigue evaluando la curva del ventilador y reaplica relojes, voltaje y curva V/F al iniciar Windows. Si el motor no puede escribir (por ejemplo, sin administrador), la GPU conserva el último estado confirmado.	With the app closed, the background engine keeps evaluating the fan curve and re-applies clocks, voltage, and the V/F curve when Windows starts. If the engine cannot write (for example, without administrator rights), the GPU keeps the last confirmed state.
 PERFIL GLOBAL NVIDIA (NVAPI_DRS)	NVIDIA GLOBAL PROFILE (NVAPI_DRS)
 ReBAR puede no cambiar nada o dar menos FPS en juegos antiguos. Si empeora, revierte.	ReBAR may change nothing or lower FPS in old games. If it gets worse, revert it.
@@ -176,7 +182,6 @@ Perfil del controlador (NvAPI_DRS)	Driver profile (NvAPI_DRS)
 Quitar	Remove
 Guardar actual	Save current
 + Añadir punto	+ Add point
-Mínimo del 30 % desde 55 °C	30 % minimum from 55 °C
 Revertir ventilador	Revert fan
 Revertir curva	Revert curve
 Cargar curva	Load curve
@@ -228,7 +233,6 @@ Actualizar telemetría de la GPU	Refresh GPU telemetry
 Perfil de GPU	GPU profile
 Nombre del perfil	Profile name
 Modo del ventilador	Fan mode
-Mínimo del 30 % desde 55 °C en la curva del ventilador	30 % minimum from 55 °C on the fan curve
 Temperatura del punto en grados Celsius	Point temperature in degrees Celsius
 Ventilador del punto en porcentaje	Point fan speed in percent
 Eliminar punto de ventilador	Remove fan point
@@ -505,7 +509,6 @@ Aceptar	OK
 Activa el modo Manual para editar la curva V/F.	Enable Manual mode to edit the V/F curve.
 Activa la curva V/F para leerla desde la GPU.	Enable the V/F curve to read it from the GPU.
 Activo	Active
-Activo: desde 55 °C el ventilador no baja del 30 %. La línea de la gráfica muestra la curva aplicada.	On: from 55 °C the fan does not drop below 30 %. The chart line shows the applied curve.
 Actualizar la regla de este proceso	Update rule for this process
 Actualizar los datos de la sección	Refresh section data
 Advertencia: versión de Windows no reconocida como Windows 10/11; algunos ajustes pueden no aplicar.	Warning: Windows version not recognized as Windows 10/11; some tweaks may not apply.
@@ -659,7 +662,6 @@ El control manual del ventilador está bloqueado en este portátil.	Manual fan c
 El control manual del ventilador está bloqueado en portátiles: la refrigeración pertenece al sistema térmico OEM compartido CPU/GPU.	Manual fan control is locked on laptops: cooling belongs to the shared OEM CPU/GPU thermal system.
 El controlador ajusta a pasos de {0} MHz.	The driver adjusts in steps of {0} MHz.
 El controlador de NVIDIA no respondió. Las operaciones GPU se han detenido para proteger la interfaz; reinicia GearShift para reintentar.	The NVIDIA driver did not respond. GPU operations have been stopped to protect the UI; restart GearShift to try again.
-El controlador exige un giro mínimo del {0}%. Por debajo de 55 °C se usa tu curva tal cual. El mínimo del 30 % desde 55 °C es opcional y se ve en la gráfica.	The driver requires a minimum speed of {0}%. Below 55 °C your curve is used as-is. The 30 % minimum from 55 °C is optional and shown on the chart.
 El controlador no expone rieles de voltaje configurables ({0}). No se ha aplicado ningún cambio.	The driver does not expose configurable voltage rails ({0}). No change was applied.
 El controlador no expone voltaje configurable. Se han restaurado los relojes.	The driver does not expose configurable voltage. Clocks have been restored.
 El controlador no respondió al aplicar la curva V/F.	The driver did not respond while applying the V/F curve.
@@ -728,7 +730,6 @@ Escribe un nombre para guardar el perfil.	Enter a name to save the profile.
 Escritorio	Desktop
 Espera a que termine la tarea en curso para limpiar los temporales.	Wait for the current task to finish before cleaning temporary files.
 Esperando telemetría de NVAPI…	Waiting for NVAPI telemetry…
-Esta GPU puede parar el ventilador en reposo: por debajo de 55 °C se usa tu curva tal cual. El mínimo del 30 % desde 55 °C es opcional y se ve en la gráfica.	This GPU can stop the fan at idle: below 55 °C your curve is used as-is. The 30 % minimum from 55 °C is optional and shown on the chart.
 Esta regla no cambiaría nada: elige otra prioridad o marca menos núcleos.	This rule would not change anything: choose another priority or select fewer cores.
 Estable	Stable
 Estado detectado	State detected
@@ -1330,8 +1331,6 @@ Working set de {0} vaciado.	Working set of {0} cleared.
 [GPU] Error al leer telemetría: {0}	[GPU] Error reading telemetry: {0}
 [GPU] Error en el ciclo de GPU del motor: 	[GPU] Error in engine GPU cycle: 
 [GPU] La curva sigue detenida por seguridad térmica. Reactívala desde GearShift.	[GPU] The curve is still stopped for thermal safety. Re-enable it from GearShift.
-[GPU] Mínimo del 30 % desde 55 °C activado.	[GPU] 30 % minimum from 55 °C enabled.
-[GPU] Mínimo del 30 % desde 55 °C desactivado.	[GPU] 30 % minimum from 55 °C disabled.
 [GPU] NVAPI detectó {0}. Temperatura {1} °C.	[GPU] NVAPI detected {0}. Temperature {1} °C.
 [GPU] NVAPI disponible: 	[GPU] NVAPI available: 
 [GPU] No se pudo confirmar el modo automático al iniciar; se reintentará.	[GPU] Could not confirm automatic mode at startup; it will retry.

@@ -1,4 +1,4 @@
-﻿; GearShift - Script del instalador Inno Setup
+; GearShift - Script del instalador Inno Setup
 ; Instalador ligero de Windows, consumo de recursos bajo.
 ; Compilar: iscc GearShift.iss  (se necesita Inno Setup 6+)
 
@@ -7,7 +7,7 @@
 #define MyAppURL "https://github.com/WillArmx/GearShift"
 #define MyAppExeName "GearShift.exe"
 #ifndef MyAppVersion
-#define MyAppVersion "2.7.6"
+#define MyAppVersion "2.7.7"
 #endif
 
 [Setup]
@@ -180,3 +180,4 @@ begin
     RemoveDirectoryIfPresent(ExpandConstant('{commonappdata}\GearShift'));
   end;
 end;
+

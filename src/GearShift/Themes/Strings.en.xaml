@@ -239,6 +239,7 @@
     <sys:String x:Key="Str_Gpu_009">CONTROL</sys:String>
     <sys:String x:Key="Str_Gpu_010">GPU profiles</sys:String>
     <sys:String x:Key="Str_Gpu_011">Saves the fan curve and clocks together so you can switch settings in one click. The engine re-applies the settings when Windows starts.</sys:String>
+    <sys:String x:Key="Str_Gpu_012">No saved profiles</sys:String>
     <sys:String x:Key="Str_Gpu_013">Apply profile</sys:String>
     <sys:String x:Key="Str_Gpu_014">New profile name</sys:String>
     <sys:String x:Key="Str_Gpu_015">Profile name, e.g. “Silent”</sys:String>
@@ -276,7 +277,7 @@
     <sys:String x:Key="Str_Gpu_044">Requires administrator</sys:String>
     <sys:String x:Key="Str_Gpu_045">Fan safety</sys:String>
     <sys:String x:Key="Str_Gpu_046">NVAPI has no native curves: GearShift reads the temperature every 3 seconds and sets the fan level.</sys:String>
-    <sys:String x:Key="Str_Gpu_047">With the minimum enabled, the curve asks for at least 30 % from 55 °C; you can turn it off and the chart shows the result. At 83 °C or higher, 100 % is forced. At 90 °C the curve stops and control returns to the driver's automatic mode to protect the GPU.</sys:String>
+    <sys:String x:Key="Str_Gpu_047">At 83 °C or higher, 100 % is forced. At 90 °C the curve stops and control returns to the driver's automatic mode to protect the GPU.</sys:String>
     <sys:String x:Key="Str_Gpu_048">With the app closed, the background engine keeps evaluating the fan curve and re-applies clocks, voltage, and the V/F curve when Windows starts. If the engine cannot write (for example, without administrator rights), the GPU keeps the last confirmed state.</sys:String>
     <sys:String x:Key="Str_Gpu_049">NVIDIA GLOBAL PROFILE (NVAPI_DRS)</sys:String>
     <sys:String x:Key="Str_Gpu_050">ReBAR may change nothing or lower FPS in old games. If it gets worse, revert it.</sys:String>
@@ -724,7 +725,17 @@
     <sys:String x:Key="Str_GameEngine_054">Unlimited</sys:String>
     <sys:String x:Key="Str_Gpu_143">Reset</sys:String>
     <sys:String x:Key="Str_Gpu_144">Restores the V/F curve to factory defaults and clears the memory clock offset. Manual mode remains enabled.</sys:String>
-    <sys:String x:Key="Str_Gpu_150">Skip safe mode this session</sys:String>
-    <sys:String x:Key="Str_Gpu_151">Allows GearShift to write to the GPU even while Windows is in safe mode. Valid only for this session; it deactivates again on restart.</sys:String>
-    <sys:String x:Key="Str_Gpu_152">Enable safe mode bypass?\n\nThis will allow GearShift to write to the GPU this session even though Windows is in safe mode. The bypass deactivates on restart.</sys:String>
+    <sys:String x:Key="Str_Gpu_150">Base</sys:String>
+    <sys:String x:Key="Str_Gpu_151">Factory frequency for this voltage.</sys:String>
+    <sys:String x:Key="Str_Gpu_152">Factory curve</sys:String>
+    <sys:String x:Key="Str_Gpu_153">Your curve (applied)</sys:String>
+    <sys:String x:Key="Str_Gpu_159">Fan curve editor</sys:String>
+    <sys:String x:Key="Str_Gpu_160">Voltage/frequency curve editor</sys:String>
+    <sys:String x:Key="Str_Gpu_161">GPU temperature and fan history</sys:String>
+    <sys:String x:Key="Str_Gpu_164">Pending changes</sys:String>
+    <sys:String x:Key="Str_Gpu_165">Live operating point</sys:String>
+    <sys:String x:Key="Str_Gpu_167">Skip safe mode this session</sys:String>
+    <sys:String x:Key="Str_Gpu_168">Allows GearShift to write to the GPU even while Windows is in safe mode. Valid only for this session; it deactivates again on restart.</sys:String>
+    <sys:String x:Key="Str_Gpu_169">Enable safe mode bypass?\n\nThis will allow GearShift to write to the GPU this session even though Windows is in safe mode. The bypass deactivates on restart.</sys:String>
+    <sys:String x:Key="Str_Gpu_170">Safe mode bypass</sys:String>
 </ResourceDictionary>

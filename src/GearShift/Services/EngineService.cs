@@ -52,9 +52,10 @@ public sealed class EngineService : IDisposable
     private long _gpuSkippedFanToken;
     private readonly GpuStartupGuard _gpuStartupGuard;
     private bool _gpuStartupSafetyChecked;
-    private bool _gpuStartupSafeMode;
+    private bool _gpuStartupSafeModeLogged;
     private bool _gpuStartupBlocked;
     private bool _gpuLastFaulted;
+    private readonly GpuProfileValidationStore _gpuProfileValidation;
     private bool _gpuFailureLogged;
     private bool _fanCurveActive;
     private bool _fanCurveSuspended;
@@ -77,6 +78,7 @@ public sealed class EngineService : IDisposable
         // Marcador de arranque, contador de incidencias y modo seguro: estado duradero
         // compartido con la UI a través del directorio de datos de la aplicación.
         _gpuStartupGuard = new GpuStartupGuard(AppDataPaths.SharedDirectory);
+        _gpuProfileValidation = new GpuProfileValidationStore(AppDataPaths.SharedDirectory);
     }
 
     public bool Start()
@@ -370,17 +372,22 @@ public sealed class EngineService : IDisposable
             }
 
             // ----- Seguridad de arranque de GPU -----
+            // El modo seguro se vuelve a comprobar en cada tic: un bypass manual de esta
+            // sesión debe poder activarse desde la interfaz sin reiniciar el motor.
+            if (_gpuStartupGuard.IsSafeMode)
+            {
+                if (!_gpuStartupSafeModeLogged)
+                {
+                    _gpuStartupSafeModeLogged = true;
+                    EngineLog.Write("[GPU] Modo seguro detectado: se omiten las escrituras de GPU al arrancar.");
+                }
+                return;
+            }
+            _gpuStartupSafeModeLogged = false;
+
             if (!_gpuStartupSafetyChecked)
             {
                 _gpuStartupSafetyChecked = true;
-
-                // Modo seguro: no se escriben valores en la GPU esta sesión. La opción de
-                // arranque se respeta en el siguiente arranque normal.
-                if (_gpuStartupGuard.IsSafeMode)
-                {
-                    _gpuStartupSafeMode = true;
-                    EngineLog.Write("[GPU] Modo seguro detectado: se omiten las escrituras de GPU al arrancar.");
-                }
 
                 // Marcador pendiente: el arranque anterior no completó la ventana de
                 // estabilidad (fallo del motor o apagado inesperado). No se aplica nada;
@@ -399,7 +406,6 @@ public sealed class EngineService : IDisposable
                     return;
                 }
             }
-            if (_gpuStartupSafeMode) return;
 
             if (!_gpuStartupAllowed)
             {
@@ -469,6 +475,7 @@ public sealed class EngineService : IDisposable
             {
                 _gpuLastFaulted = true;
                 _gpuStartupGuard.RecordIncident();
+                _gpuProfileValidation.CancelPending();
                 EngineLog.Write("[GPU] Incidencia de controlador detectada: " + _gpu.FaultMessage);
             }
             if (!_gpu.IsFaulted) _gpuLastFaulted = false;
@@ -535,7 +542,6 @@ public sealed class EngineService : IDisposable
                 // el siguiente arranque se bloquea.
                 if (settings.GpuApplyOnStartup
                     && !string.IsNullOrEmpty(settings.GpuStartupProfileId)
-                    && !_gpuStartupSafeMode
                     && !_gpuStartupBlocked)
                 {
                     var snap = _gpu.GetSnapshot();
@@ -544,6 +550,7 @@ public sealed class EngineService : IDisposable
                         settings.GpuStartupGpuId = snap.Name;
                         settings.GpuStartupDriverVersion = snap.DriverVersion;
                         try { _settings.Save(); } catch { }
+                        StartProfileValidation(settings, settings.GpuStartupProfileId, snap.Name, snap.DriverVersion);
                         ApplyStartupGpu(settings);
                     }
                     else
@@ -559,6 +566,9 @@ public sealed class EngineService : IDisposable
 
             MaintainFanCurve(settings);
             MaintainVfCurve(settings);
+            // Si la aplicación ya superó la ventana de estabilidad, la validación
+            // pendiente se promueve; así el perfil queda listo para el siguiente arranque.
+            _gpuProfileValidation.PromoteIfStable();
         }
         catch (Exception ex)
         {
@@ -568,6 +578,14 @@ public sealed class EngineService : IDisposable
         {
             Interlocked.Exchange(ref _gpuTicking, 0);
         }
+    }
+
+    /// <summary>Registra la validación pendiente de un perfil al aplicarse en el motor.</summary>
+    private void StartProfileValidation(AppSettings settings, string profileId, string gpuId, string driverVersion)
+    {
+        var profile = settings.GpuProfiles.FirstOrDefault(p => p.Id == profileId);
+        _gpuProfileValidation.StartValidation(
+            profileId, gpuId, driverVersion, profile?.ComputeFingerprint() ?? "");
     }
 
     private void ApplyStartupGpu(AppSettings settings)
@@ -793,9 +811,11 @@ public sealed class EngineService : IDisposable
         // La guarda de memoria reanuda las apps de fondo que haya suspendido.
         try { _gameMemoryGuard.RestoreAll(); } catch { }
 
-        // Parada limpia: el marcador de arranque ya no es necesario (no fue un cierre
-        // inesperado), así que el siguiente arranque no se bloquea por él.
-        try { _gpuStartupGuard.ClearMarker(); } catch { }
+        // Parada limpia: el marcador se conserva si la ventana de estabilidad no terminó,
+        // para que un reinicio posterior no reaplique un perfil posiblemente inestable.
+        // La guarda limpia el marcador solo cuando la ventana se completa sin incidencias.
+
+        try { _gpuStartupGuard.Dispose(); } catch { }
 
         // Al detenerse el motor el ventilador vuelve al automático.
         try { _gpu.Dispose(); } catch { }

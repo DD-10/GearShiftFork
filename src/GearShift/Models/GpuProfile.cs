@@ -55,4 +55,11 @@ public sealed class GpuProfile : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private static string Signed(int value) => (value > 0 ? "+" : "") + value;
+
+    /// <summary>Firma estable del contenido del perfil para invalidar su validación si cambia.</summary>
+    public string ComputeFingerprint()
+    {
+        var points = string.Join(",", FanPoints.Select(p => $"{p.TemperatureC}:{p.FanPercent}"));
+        return $"{FanCurveEnabled}|{points}|{CoreOffsetMhz}|{MemoryOffsetMhz}|{VoltageOffsetMv}";
+    }
 }

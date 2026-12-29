@@ -276,13 +276,15 @@
                         </Grid>
                         <TextBlock Text="{Binding GpuStartupStatusText}" Style="{StaticResource MutedText}"
                                    FontSize="{StaticResource TypeCaption}" Margin="0,8,0,0" TextWrapping="Wrap"/>
-                        <Button Content="{DynamicResource Str_Gpu_150}"
+                        <TextBlock Text="{Binding GpuStartupValidationText}" Style="{StaticResource MutedText}"
+                                   FontSize="{StaticResource TypeCaption}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                        <Button Content="{DynamicResource Str_Gpu_167}"
                                 Click="GpuStartupBypassSafeMode_Click"
                                 Style="{StaticResource GpuChipButton}"
                                 Margin="0,8,0,0"
                                 Visibility="{Binding GpuStartupCanBypassSafeMode, Converter={StaticResource BoolToVisibility}}"
-                                ToolTip="{DynamicResource Str_Gpu_151}"
-                                AutomationProperties.Name="{DynamicResource Str_Gpu_150}"/>
+                                ToolTip="{DynamicResource Str_Gpu_168}"
+                                AutomationProperties.Name="{DynamicResource Str_Gpu_167}"/>
                     </StackPanel>
                 </Border>
 
@@ -473,41 +475,38 @@
                                             <TextBlock Grid.Column="1" Text="{DynamicResource Str_Gpu_028}" Style="{StaticResource GpuTableHeaderCell}"/>
                                         </Grid>
                                     </Border>
-                                    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                                  HorizontalScrollBarVisibility="Disabled">
-                                        <ItemsControl x:Name="FanPointEditor" ItemsSource="{Binding GpuFanPoints}" Margin="0,2,0,0">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Style="{StaticResource GpuTableRow}">
-                                                        <Grid>
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="*"/>
-                                                                <ColumnDefinition Width="*"/>
-                                                            </Grid.ColumnDefinitions>
-                                                            <TextBox Style="{StaticResource CompactNumberBox}" Margin="3,1"
-                                                                     Text="{Binding TemperatureC, UpdateSourceTrigger=LostFocus}"
-                                                                     IsReadOnly="{Binding IsFixed}"
-                                                                     PreviewTextInput="NumericOnly_PreviewTextInput"
-                                                                     PreviewKeyDown="NumberBox_PreviewKeyDown"
-                                                                     GotFocus="FanPointEditor_GotFocus"
-                                                                     AutomationProperties.Name="{DynamicResource Str_Gpu_117}"
-                                                                     ToolTip="{DynamicResource Str_Gpu_094}"/>
-                                                            <TextBox Grid.Column="1" Style="{StaticResource CompactNumberBox}" Margin="3,1"
-                                                                     Text="{Binding FanPercent, UpdateSourceTrigger=LostFocus}"
-                                                                     PreviewTextInput="NumericOnly_PreviewTextInput"
-                                                                     PreviewKeyDown="NumberBox_PreviewKeyDown"
-                                                                     GotFocus="FanPointEditor_GotFocus"
-                                                                     AutomationProperties.Name="{DynamicResource Str_Gpu_118}"
-                                                                     ToolTip="{DynamicResource Str_Gpu_095}"/>
-                                                        </Grid>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </ScrollViewer>
+                                    <ItemsControl x:Name="FanPointEditor" ItemsSource="{Binding GpuFanPoints}" Margin="0,2,0,0">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Style="{StaticResource GpuTableRow}">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBox Style="{StaticResource CompactNumberBox}" Margin="3,1"
+                                                                 Text="{Binding TemperatureC, UpdateSourceTrigger=LostFocus}"
+                                                                 IsReadOnly="{Binding IsFixed}"
+                                                                 PreviewTextInput="NumericOnly_PreviewTextInput"
+                                                                 PreviewKeyDown="NumberBox_PreviewKeyDown"
+                                                                 GotFocus="FanPointEditor_GotFocus"
+                                                                 AutomationProperties.Name="{DynamicResource Str_Gpu_117}"
+                                                                 ToolTip="{DynamicResource Str_Gpu_094}"/>
+                                                        <TextBox Grid.Column="1" Style="{StaticResource CompactNumberBox}" Margin="3,1"
+                                                                 Text="{Binding FanPercent, UpdateSourceTrigger=LostFocus}"
+                                                                 PreviewTextInput="NumericOnly_PreviewTextInput"
+                                                                 PreviewKeyDown="NumberBox_PreviewKeyDown"
+                                                                 GotFocus="FanPointEditor_GotFocus"
+                                                                 AutomationProperties.Name="{DynamicResource Str_Gpu_118}"
+                                                                 ToolTip="{DynamicResource Str_Gpu_095}"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                     <WrapPanel Margin="0,{StaticResource SpaceMd},0,0">
                                         <Button x:Name="FanApplyButton" Click="ApplyFan_Click" Style="{StaticResource GpuAccentButton}"
                                                 Margin="0,0,8,0">
@@ -606,8 +605,12 @@
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                         <Border Width="16" Height="2" Background="{DynamicResource CurveBaseBrush}" CornerRadius="1" Margin="0,0,6,0"/>
                                         <TextBlock Text="{DynamicResource Str_Gpu_152}" Style="{StaticResource MutedText}" FontSize="{StaticResource TypeCaption}" Margin="0,0,16,0"/>
+                                        <Border Width="16" Height="2" Background="{DynamicResource SuccessBrush}" CornerRadius="1" Margin="0,0,6,0"/>
+                                        <TextBlock Text="{DynamicResource Str_Gpu_153}" Style="{StaticResource MutedText}" FontSize="{StaticResource TypeCaption}" Margin="0,0,16,0"/>
                                         <Border Width="16" Height="2" Background="{DynamicResource CurveLineBrush}" CornerRadius="1" Margin="0,0,6,0"/>
-                                        <TextBlock Text="{DynamicResource Str_Gpu_153}" Style="{StaticResource MutedText}" FontSize="{StaticResource TypeCaption}"/>
+                                        <TextBlock Text="{DynamicResource Str_Gpu_164}" Style="{StaticResource MutedText}" FontSize="{StaticResource TypeCaption}" Margin="0,0,16,0"/>
+                                        <Border Width="8" Height="8" Background="{DynamicResource AccentBrush}" CornerRadius="4" Margin="0,0,6,0"/>
+                                        <TextBlock Text="{DynamicResource Str_Gpu_165}" Style="{StaticResource MutedText}" FontSize="{StaticResource TypeCaption}"/>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
@@ -658,81 +661,78 @@
                                             </Grid>
                                         </Border>
 
-                                        <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                                      HorizontalScrollBarVisibility="Disabled">
-                                            <ItemsControl x:Name="VfPointEditor" Margin="0,3,0,0">
-                                                <ItemsControl.ItemsPanel>
-                                                    <ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>
-                                                </ItemsControl.ItemsPanel>
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Border>
-                                                            <Border.Style>
-                                                                <Style TargetType="Border" BasedOn="{StaticResource GpuTableRow}">
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IsAboveLimit}" Value="True">
-                                                                            <Setter Property="Opacity" Value="0.42"/>
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </Border.Style>
-                                                            <Grid>
-                                                                <Grid.ColumnDefinitions>
-                                                                    <ColumnDefinition Width="66"/>
-                                                                    <ColumnDefinition Width="70"/>
-                                                                    <ColumnDefinition Width="70"/>
-                                                                    <ColumnDefinition Width="42"/>
-                                                                    <ColumnDefinition Width="30"/>
-                                                                    <ColumnDefinition Width="30"/>
-                                                                </Grid.ColumnDefinitions>
-                                                                <TextBlock Text="{Binding VoltageMv}" Style="{StaticResource MetricLabel}"
-                                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                           ToolTip="{DynamicResource Str_Gpu_100}"/>
-                                                                <TextBlock Grid.Column="1" Style="{StaticResource MetricLabel}"
-                                                                         Width="62" HorizontalAlignment="Center"
-                                                                         Text="{Binding BaseFrequencyMhz, StringFormat={}{0} MHz}"
-                                                                         ToolTip="{DynamicResource Str_Gpu_151}"/>
-                                                                <TextBlock Grid.Column="2" Style="{StaticResource MetricLabel}"
-                                                                         Width="62" HorizontalAlignment="Center"
-                                                                         Text="{Binding EffectiveFrequencyMhz}"
-                                                                         ToolTip="{DynamicResource Str_Gpu_101}"/>
-                                                                <TextBlock Grid.Column="3" Text="{Binding EffectiveDeltaMhz, StringFormat={}{0:+0;-0;0}}"
-                                                                           FontSize="11.5" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                           ToolTip="{DynamicResource Str_Gpu_102}">
-                                                                    <TextBlock.Style>
-                                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
-                                                                            <Style.Triggers>
-                                                                                <DataTrigger Binding="{Binding EffectiveDeltaMhz}" Value="0">
-                                                                                    <Setter Property="Opacity" Value="0.5"/>
-                                                                                </DataTrigger>
-                                                                                <DataTrigger Binding="{Binding IsApplied}" Value="True">
-                                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
-                                                                                    <Setter Property="Opacity" Value="1"/>
-                                                                                </DataTrigger>
-                                                                                <DataTrigger Binding="{Binding IsApplied}" Value="False">
-                                                                                    <Setter Property="FontStyle" Value="Italic"/>
-                                                                                    <Setter Property="Opacity" Value="0.85"/>
-                                                                                </DataTrigger>
-                                                                            </Style.Triggers>
-                                                                        </Style>
-                                                                    </TextBlock.Style>
-                                                                </TextBlock>
-                                                                <Button Grid.Column="4" Content="−" Width="26" Height="28" MinHeight="28"
-                                                                        Padding="0" Tag="-1" Click="AdjustVfFrequency_Click"
-                                                                        Style="{StaticResource GpuChipButton}"
-                                                                        AutomationProperties.Name="{DynamicResource Str_Gpu_121}"
-                                                                        ToolTip="{DynamicResource Str_Gpu_103}"/>
-                                                                <Button Grid.Column="5" Content="+" Width="26" Height="28" MinHeight="28"
-                                                                        Padding="0" Tag="1" Click="AdjustVfFrequency_Click"
-                                                                        Style="{StaticResource GpuChipButton}"
-                                                                        AutomationProperties.Name="{DynamicResource Str_Gpu_122}"
-                                                                        ToolTip="{DynamicResource Str_Gpu_104}"/>
-                                                            </Grid>
-                                                        </Border>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </ScrollViewer>
+                                        <ItemsControl x:Name="VfPointEditor" Margin="0,3,0,0">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border>
+                                                        <Border.Style>
+                                                            <Style TargetType="Border" BasedOn="{StaticResource GpuTableRow}">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsAboveLimit}" Value="True">
+                                                                        <Setter Property="Opacity" Value="0.42"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="66"/>
+                                                                <ColumnDefinition Width="70"/>
+                                                                <ColumnDefinition Width="70"/>
+                                                                <ColumnDefinition Width="42"/>
+                                                                <ColumnDefinition Width="30"/>
+                                                                <ColumnDefinition Width="30"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding VoltageMv}" Style="{StaticResource MetricLabel}"
+                                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                       ToolTip="{DynamicResource Str_Gpu_100}"/>
+                                                            <TextBlock Grid.Column="1" Style="{StaticResource MetricLabel}"
+                                                                     Width="62" HorizontalAlignment="Center"
+                                                                     Text="{Binding BaseFrequencyMhz, StringFormat={}{0} MHz}"
+                                                                     ToolTip="{DynamicResource Str_Gpu_151}"/>
+                                                            <TextBlock Grid.Column="2" Style="{StaticResource MetricLabel}"
+                                                                     Width="62" HorizontalAlignment="Center"
+                                                                     Text="{Binding EffectiveFrequencyMhz}"
+                                                                     ToolTip="{DynamicResource Str_Gpu_101}"/>
+                                                            <TextBlock Grid.Column="3" Text="{Binding EffectiveDeltaMhz, StringFormat={}{0:+0;-0;0}}"
+                                                                       FontSize="11.5" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                       ToolTip="{DynamicResource Str_Gpu_102}">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding EffectiveDeltaMhz}" Value="0">
+                                                                                <Setter Property="Opacity" Value="0.5"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding IsApplied}" Value="True">
+                                                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                                <Setter Property="Opacity" Value="1"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding IsApplied}" Value="False">
+                                                                                <Setter Property="FontStyle" Value="Italic"/>
+                                                                                <Setter Property="Opacity" Value="0.85"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                            <Button Grid.Column="4" Content="−" Width="26" Height="28" MinHeight="28"
+                                                                    Padding="0" Tag="-1" Click="AdjustVfFrequency_Click"
+                                                                    Style="{StaticResource GpuChipButton}"
+                                                                    AutomationProperties.Name="{DynamicResource Str_Gpu_121}"
+                                                                    ToolTip="{DynamicResource Str_Gpu_103}"/>
+                                                            <Button Grid.Column="5" Content="+" Width="26" Height="28" MinHeight="28"
+                                                                    Padding="0" Tag="1" Click="AdjustVfFrequency_Click"
+                                                                    Style="{StaticResource GpuChipButton}"
+                                                                    AutomationProperties.Name="{DynamicResource Str_Gpu_122}"
+                                                                    ToolTip="{DynamicResource Str_Gpu_104}"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
 
                                         <Grid Margin="0,9,0,0">
                                             <Grid.ColumnDefinitions>

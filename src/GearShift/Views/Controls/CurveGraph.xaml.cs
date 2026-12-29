@@ -162,11 +162,9 @@ public sealed partial class CurveGraph : UserControl
     /// <summary>El usuario pidió aplicar la curva (Ctrl + Enter).</summary>
     public event EventHandler? ApplyRequested;
 
-    /// <summary>El usuario pidió deshacer la última modificación (Ctrl + Z).</summary>
-    public event EventHandler? UndoRequested;
-
-    /// <summary>El usuario pidió rehacer la última deshacer (Ctrl + Y).</summary>
-    public event EventHandler? RedoRequested;
+    // Los atajos Ctrl+Z / Ctrl+Y se gestionan dentro del propio control para no duplicar
+    // estado de deshacer en la vista. Si en el futuro se necesita un deshacer global,
+    // se pueden volver a exponer como eventos.
 
     public CurveGraph() => InitializeComponent();
 
