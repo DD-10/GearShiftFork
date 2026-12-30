@@ -1,4 +1,4 @@
-# GearShift 2.7.7
+﻿# GearShift 2.7.8
 
 **Deep, customizable and complete windows optimization.**
 

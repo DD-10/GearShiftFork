@@ -1,4 +1,4 @@
-GearShift 2.7.7 - Optimizer, cleanup and GPU control for Windows 10/11
+﻿GearShift 2.7.8 - Optimizer, cleanup and GPU control for Windows 10/11
 ======================================================================
 
 WHAT IT DOES
