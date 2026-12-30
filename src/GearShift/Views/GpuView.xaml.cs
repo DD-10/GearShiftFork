@@ -224,12 +224,7 @@ public partial class GpuView : UserControl, IPageActions
                     .ToList()
                 : null);
 
-            // A 90 °C la curva se detiene y el ventilador vuelve al automático del
-            // controlador: se marca el límite para que no parezca que la curva manda más allá.
-            FanGraph.MarkerX = manualMode ? FanCurvePolicy.ThermalEmergencyC : double.NaN;
-            FanGraph.MarkerLabel = manualMode
-                ? L.Tr("{0} °C · curva detenida · automático del controlador", FanCurvePolicy.ThermalEmergencyC)
-                : null;
+            // El marcador en vivo (temperatura y % de ventilador) se enlaza en XAML.
             HookFanPointNotifications();
         }
         finally { _syncingGraph = false; }

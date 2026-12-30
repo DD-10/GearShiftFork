@@ -116,16 +116,48 @@ public sealed partial class CurveGraph : UserControl
     public Func<double, string>? YAxisFormatter { get; set; }
 
     /// <summary>Línea vertical opcional (por ejemplo, el límite de voltaje máximo o temperatura actual).</summary>
-    public double MarkerX { get; set; } = double.NaN;
+    public static readonly DependencyProperty MarkerXProperty = DependencyProperty.Register(
+        nameof(MarkerX), typeof(double), typeof(CurveGraph),
+        new PropertyMetadata(double.NaN, (d, _) => ((CurveGraph)d).Redraw()));
+
+    public double MarkerX
+    {
+        get => (double)GetValue(MarkerXProperty);
+        set => SetValue(MarkerXProperty, value);
+    }
 
     /// <summary>Etiqueta opcional de la línea vertical.</summary>
-    public string? MarkerLabel { get; set; }
+    public static readonly DependencyProperty MarkerLabelProperty = DependencyProperty.Register(
+        nameof(MarkerLabel), typeof(string), typeof(CurveGraph),
+        new PropertyMetadata(null, (d, _) => ((CurveGraph)d).Redraw()));
+
+    public string? MarkerLabel
+    {
+        get => (string?)GetValue(MarkerLabelProperty);
+        set => SetValue(MarkerLabelProperty, value);
+    }
 
     /// <summary>Línea horizontal opcional (por ejemplo, el porcentaje actual del ventilador).</summary>
-    public double MarkerY { get; set; } = double.NaN;
+    public static readonly DependencyProperty MarkerYProperty = DependencyProperty.Register(
+        nameof(MarkerY), typeof(double), typeof(CurveGraph),
+        new PropertyMetadata(double.NaN, (d, _) => ((CurveGraph)d).Redraw()));
+
+    public double MarkerY
+    {
+        get => (double)GetValue(MarkerYProperty);
+        set => SetValue(MarkerYProperty, value);
+    }
 
     /// <summary>Etiqueta opcional de la línea horizontal.</summary>
-    public string? MarkerYLabel { get; set; }
+    public static readonly DependencyProperty MarkerYLabelProperty = DependencyProperty.Register(
+        nameof(MarkerYLabel), typeof(string), typeof(CurveGraph),
+        new PropertyMetadata(null, (d, _) => ((CurveGraph)d).Redraw()));
+
+    public string? MarkerYLabel
+    {
+        get => (string?)GetValue(MarkerYLabelProperty);
+        set => SetValue(MarkerYLabelProperty, value);
+    }
 
     public static readonly DependencyProperty HintTextProperty =
         DependencyProperty.Register(nameof(HintText), typeof(string), typeof(CurveGraph),

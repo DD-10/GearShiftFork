@@ -227,6 +227,7 @@ try
 
     TestGpuVfGridAndVoltageLimit();
     TestGpuLegacyGenerationCompatibility();
+    TestViewsLoadWithThemeTokens();
     TestFanCurveEffectiveBehavior();
     TestPresentMonCsvAnalyzer();
     TestGameEnginePolicies();
@@ -239,6 +240,72 @@ finally
 {
     try { Registry.CurrentUser.DeleteSubKeyTree(regSubKey, false); } catch { }
     try { Directory.Delete(tempDir, true); } catch { }
+}
+
+static void TestViewsLoadWithThemeTokens()
+{
+    Exception? failure = null;
+    var thread = new System.Threading.Thread(() =>
+    {
+        try
+        {
+            var app = new System.Windows.Application();
+            app.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary
+            {
+                Source = new Uri("pack://application:,,,/GearShift;component/Themes/Theme.xaml", UriKind.Absolute)
+            });
+            app.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary
+            {
+                Source = new Uri("pack://application:,,,/GearShift;component/Themes/Strings.es.xaml", UriKind.Absolute)
+            });
+            foreach (var key in new[] { "RadiusSm", "RadiusMd", "RadiusLg" })
+            {
+                if (app.TryFindResource(key) is not System.Windows.CornerRadius)
+                    throw new InvalidOperationException($"{key} debe ser CornerRadius");
+            }
+
+            var views = new (string Name, Func<object> Create)[]
+            {
+                ("HomeView", () => new GearShift.Views.HomeView()),
+                ("OptimizationsView", () => new GearShift.Views.OptimizationsView()),
+                ("ControlCenterView", () => new GearShift.Views.ControlCenterView()),
+                ("LatencyNetworkView", () => new GearShift.Views.LatencyNetworkView()),
+                ("MemoryCleanerView", () => new GearShift.Views.MemoryCleanerView()),
+                ("GpuView", () => new GearShift.Views.GpuView()),
+                ("SettingsView", () => new GearShift.Views.SettingsView()),
+                ("CleanerView", () => new GearShift.Views.CleanerView()),
+                ("DebloatView", () => new GearShift.Views.DebloatView()),
+                ("GameEngineView", () => new GearShift.Views.GameEngineView()),
+                ("LogView", () => new GearShift.Views.LogView()),
+                ("RamView", () => new GearShift.Views.RamView()),
+                ("RevertView", () => new GearShift.Views.RevertView()),
+                ("StartupView", () => new GearShift.Views.StartupView()),
+                ("TweaksView", () => new GearShift.Views.TweaksView()),
+                ("ShortcutsDialog", () => new GearShift.Views.ShortcutsDialog())
+            };
+
+            foreach (var view in views)
+            {
+                try
+                {
+                    _ = view.Create();
+                }
+                catch (Exception ex)
+                {
+                    throw new InvalidOperationException($"No se pudo cargar {view.Name}: {ex.Message}", ex);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            failure = ex;
+        }
+    });
+    thread.SetApartmentState(System.Threading.ApartmentState.STA);
+    thread.Start();
+    thread.Join();
+    if (failure is not null)
+        throw new InvalidOperationException("XAML view load failed", failure);
 }
 
 static void TestGameEnginePolicies()

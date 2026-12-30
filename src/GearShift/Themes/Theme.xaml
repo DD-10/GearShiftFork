@@ -83,9 +83,9 @@
     <System:Double x:Key="SpaceXxl">32</System:Double>
 
     <!-- Radio de esquinas: usado en CornerRadius de bordes y botones. -->
-    <System:Double x:Key="RadiusSm">6</System:Double>
-    <System:Double x:Key="RadiusMd">8</System:Double>
-    <System:Double x:Key="RadiusLg">12</System:Double>
+    <CornerRadius x:Key="RadiusSm">6</CornerRadius>
+    <CornerRadius x:Key="RadiusMd">8</CornerRadius>
+    <CornerRadius x:Key="RadiusLg">12</CornerRadius>
 
     <!-- Escala tipográfica: tamaños de fuente con roles semánticos. -->
     <System:Double x:Key="TypeCaption">11</System:Double>
