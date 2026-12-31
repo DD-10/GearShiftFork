@@ -57,6 +57,7 @@ public sealed partial class MainViewModel
     private void MarkGpuFault(string message)
     {
         _gpuControl.MarkFaulted(message);
+        CancelGpuValidation();
         OnPropertyChanged(nameof(GpuFaultText));
         OnPropertyChanged(nameof(GpuFaultVisibility));
     }
@@ -418,7 +419,7 @@ public sealed partial class MainViewModel
         try
         {
             var (completed, result) = await WaitWithTimeout(
-                StartGpuWrite(_gpuControl.SetFanAuto), GpuWriteTimeoutMs);
+                StartGpuWrite(_gpuControl.SetFanAuto, fanOnly: true), GpuWriteTimeoutMs);
             if (!completed)
             {
                 // Una escritura que no vuelve deja la telemetría en pausa: la avería se marca
@@ -496,9 +497,12 @@ public sealed partial class MainViewModel
     /// <summary>
     /// Escritura NVAPI en segundo plano. Puede ocupar el controlador varios segundos: mientras
     /// dura no se lee telemetría, porque esa espera se tomaría por un controlador bloqueado.
+    /// Salvo el ventilador, cualquier cambio deja sin efecto la validación en curso: lo que siga
+    /// activo ya no son los valores del perfil que se estaba probando.
     /// </summary>
-    private Task<T> StartGpuWrite<T>(Func<T> write)
+    private Task<T> StartGpuWrite<T>(Func<T> write, bool fanOnly = false)
     {
+        if (!fanOnly) CancelGpuValidation();
         Interlocked.Increment(ref _gpuWrites);
         return Task.Run(() =>
         {
@@ -604,7 +608,13 @@ public sealed partial class MainViewModel
 
     public void RemoveGpuProfile(GpuProfile profile)
     {
-        if (!GpuProfiles.Remove(profile)) return;
+        // Borrar el perfil de arranque vacía su desplegable, pero no es volver a habilitar el
+        // arranque: las incidencias y el bloqueo que tuviera se conservan.
+        _replacingGpuProfile = true;
+        try { if (!GpuProfiles.Remove(profile)) return; }
+        finally { _replacingGpuProfile = false; }
+        if (string.Equals(Settings.GpuStartupProfileId, profile.Id, StringComparison.Ordinal))
+            ClearGpuStartupProfile();
         if (ReferenceEquals(SelectedGpuProfile, profile))
             SelectedGpuProfile = GpuProfiles.FirstOrDefault();
         PersistGpuProfiles();
@@ -617,13 +627,74 @@ public sealed partial class MainViewModel
         Settings.GpuProfiles = GpuProfiles.ToList();
         _settingsService.ScheduleSave();
         OnPropertyChanged(nameof(HasGpuProfiles));
-        OnPropertyChanged(nameof(GpuStartupStatusText));
+        RefreshGpuStartupStatus();
+    }
+
+    /// <summary>Deja el arranque sin perfil elegido. Quien llama guarda los ajustes.</summary>
+    private void ClearGpuStartupProfile()
+    {
+        Settings.GpuStartupProfileId = null;
+        Settings.GpuStartupGpuId = null;
+        Settings.GpuStartupDriverVersion = null;
+        OnPropertyChanged(nameof(GpuStartupSelectedProfileId));
+        OnPropertyChanged(nameof(GpuStartupSelectedProfileName));
     }
 
     private readonly GpuStartupGuard _gpuStartupGuard = new(AppDataPaths.SharedDirectory);
     private readonly GpuProfileValidationStore _gpuStartupValidation = new(AppDataPaths.SharedDirectory);
 
     private bool _replacingGpuProfile;
+    private bool _gpuValidationStarted;
+
+    private void CancelGpuValidation()
+    {
+        _gpuValidationStarted = false;
+        _gpuStartupValidation.CancelPending();
+    }
+
+    /// <summary>
+    /// Con el motor en marcha la validación la completa él. Sin motor lo hace la interfaz, y solo
+    /// la que empezó ella misma: es la que ha visto pasar los 120 s sin averías.
+    /// </summary>
+    private void CompleteGpuValidation()
+    {
+        if (!_gpuValidationStarted) return;
+        if (_gpuStartupValidation.HasPending
+            && (_gpuControl.IsFaulted || _engineLauncher.IsRunning || !_gpuStartupValidation.PromoteIfStable())) return;
+        _gpuValidationStarted = false;
+    }
+
+    /// <summary>
+    /// Tras restaurar relojes o curva: con la GPU de fábrica, un apagón ya no es culpa del perfil.
+    /// Un borrador V/F puede seguir activo en la GPU, así que solo cuenta la curva restaurada.
+    /// </summary>
+    private void ReleaseActiveGpuProfile(bool vfRestored)
+    {
+        if (!Settings.GpuTuningApplied && (vfRestored || !Settings.GpuVfEnabled))
+            _gpuStartupGuard.ClearActiveProfile();
+    }
+
+    /// <summary>
+    /// Si el motor no arranca con Windows, esta ventana es la primera que ve el bloqueo: lo que
+    /// falló no puede quedar como «lo último aplicado». Se anota en el marcador para hacerlo una
+    /// sola vez: al reabrir la ventana, la GPU ya puede tener otros valores.
+    /// </summary>
+    private void ForgetCrashedGpuSettings()
+    {
+        if (!_gpuStartupGuard.TryReadMarker(out var marker)
+            || marker is not { OrderlyShutdown: false, Blocked: false }
+            || !_gpuStartupGuard.IsFromAnotherBoot(marker)) return;
+        Settings.GpuTuningApplied = false;
+        Settings.GpuVfApplied = false;
+        _gpuStartupGuard.MarkStartupBlocked();
+        _settingsService.ScheduleSave();
+    }
+
+    /// <summary>Sin lectura de la GPU se compara con la guardada para el arranque.</summary>
+    private bool IsGpuProfileValidated(GpuProfile profile) => _gpuStartupValidation.IsValidated(profile.Id,
+        GpuStatus.IsAvailable ? GpuStatus.Name : Settings.GpuStartupGpuId ?? "",
+        GpuStatus.IsAvailable ? GpuStatus.DriverVersion : Settings.GpuStartupDriverVersion ?? "",
+        profile.ComputeFingerprint());
 
     /// <summary>Identificador del perfil que se aplicará al iniciar Windows (vacío = ninguno).</summary>
     public string GpuStartupSelectedProfileId
@@ -639,7 +710,7 @@ public sealed partial class MainViewModel
             _settingsService.ScheduleSave();
             OnPropertyChanged();
             OnPropertyChanged(nameof(GpuStartupSelectedProfileName));
-            OnPropertyChanged(nameof(GpuStartupStatusText));
+            RefreshGpuStartupStatus();
         }
     }
 
@@ -673,13 +744,14 @@ public sealed partial class MainViewModel
         {
             if (_gpuStartupGuard.IsSafeMode)
                 return L.Tr("Modo seguro: GearShift no escribe en la GPU esta sesión.");
-            // Con la opción activa, el marcador es solo la ventana de estabilidad en curso.
-            if (_gpuStartupGuard.IsBlocked && !GpuApplyOnStartup)
+            // Un marcador legible de este arranque es solo la ventana en curso.
+            if (_gpuStartupGuard.StartupBlocked || (_gpuStartupGuard.MarkerCorrupt && !GpuApplyOnStartup))
             {
-                var name = _gpuStartupGuard.BlockedProfileId is { } id
-                    && GpuProfiles.FirstOrDefault(p => p.Id == id) is { } p
-                    ? p.Name : _gpuStartupGuard.BlockedProfileId ?? "";
-                return L.Tr("Desactivado tras un cierre inesperado: el perfil \"{0}\" no se aplicará al arrancar. Vuelve a seleccionarlo y aplícalo para validarlo.", name);
+                var id = _gpuStartupGuard.BlockedProfileId;
+                var name = id is null or GpuStartupGuard.LastAppliedProfileId
+                    ? L.Tr("última configuración aplicada")
+                    : GpuProfiles.FirstOrDefault(p => p.Id == id)?.Name ?? L.Tr("(desconocido)");
+                return L.Tr("Desactivado: el equipo se apagó o el motor se cerró antes de completar los 120 s de comprobación de «{0}». Si fue por inestabilidad, ajusta los valores; después aplícalos y vuelve a activar esta opción.", name);
             }
             if (_gpuStartupGuard.StartupDisabledByIncidents)
                 return L.Tr("Desactivado por inestabilidad del controlador (dos incidencias). Vuelve a validar el perfil.");
@@ -687,7 +759,10 @@ public sealed partial class MainViewModel
                 return L.Tr("Desactivado: la personalización de GPU no se aplica al arrancar.");
             if (string.IsNullOrEmpty(Settings.GpuStartupProfileId))
                 return L.Tr("Sin perfil seleccionado: elige el perfil que se aplicará al arrancar.");
-            return L.Tr("Listo: se aplicará el perfil \"{0}\" al arrancar.", GpuStartupSelectedProfileName);
+            return GpuProfiles.FirstOrDefault(p => p.Id == Settings.GpuStartupProfileId) is { } profile
+                && IsGpuProfileValidated(profile)
+                ? L.Tr("Listo: se aplicará el perfil \"{0}\" al arrancar.", profile.Name)
+                : L.Tr("Pendiente: el perfil «{0}» no se aplicará al arrancar hasta que lo apliques y pasen 120 s sin incidencias.", GpuStartupSelectedProfileName);
         }
     }
 
@@ -705,16 +780,31 @@ public sealed partial class MainViewModel
             var profile = GpuProfiles.FirstOrDefault(p => p.Id == profileId);
             if (profile is null)
                 return L.Tr("Perfil no encontrado: elige otro perfil para el arranque.");
-            var validated = _gpuStartupValidation.IsValidated(
-                profile.Id, GpuStatus.Name, GpuStatus.DriverVersion, profile.ComputeFingerprint());
-            return validated
+            return IsGpuProfileValidated(profile)
                 ? L.Tr("Validado: el perfil puede aplicarse al arrancar.")
                 : L.Tr("Pendiente de validación: aplica el perfil y espera 120 s sin incidencias.");
         }
     }
 
-    /// <summary>Notifica que el estado de arranque puede haber cambiado (se llama desde la UI al cargar la página).</summary>
-    public void RefreshGpuStartupStatus() => OnPropertyChanged(nameof(GpuStartupStatusText));
+    /// <summary>
+    /// Pone al día el estado de arranque al cargar la página y con cada lectura de la GPU. El motor es
+    /// otro proceso: cuando apaga la opción, esta ventana aún la tiene activa en memoria y volvería a
+    /// guardarla.
+    /// </summary>
+    public void RefreshGpuStartupStatus()
+    {
+        CompleteGpuValidation();
+        if (Settings.GpuApplyOnStartup
+            && (_gpuStartupGuard.StartupBlocked || _gpuStartupGuard.StartupDisabledByIncidents))
+        {
+            Settings.GpuApplyOnStartup = false;
+            ClearGpuStartupProfile();
+            _settingsService.ScheduleSave();
+            OnPropertyChanged(nameof(GpuApplyOnStartup));
+        }
+        OnPropertyChanged(nameof(GpuStartupStatusText));
+        OnPropertyChanged(nameof(GpuStartupValidationText));
+    }
 
     /// <summary>Puede activarse el bypass de modo seguro esta sesión.</summary>
     public bool GpuStartupCanBypassSafeMode => _gpuStartupGuard.IsSafeMode && !_gpuStartupGuard.BypassSafeModeActive;
@@ -770,7 +860,7 @@ public sealed partial class MainViewModel
         {
             // Se conserva el motivo que dio el controlador; un perfil a medias no se valida.
             if (failure.Length == 0) failure = GpuResultText;
-            _gpuStartupValidation.CancelPending();
+            CancelGpuValidation();
             GpuResultText = L.Tr("El perfil «{0}» no se aplicó por completo: {1}", profile.Name, failure);
             StatusText = GpuResultText;
             AppendLog(L.Tr("[GPU] {0}", GpuResultText), LogLevel.Warning);
@@ -782,7 +872,7 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(SelectedGpuProfileDetail));
         // El perfil queda en validación pendiente: solo podrá activarse para el arranque
         // después de sobrevivir a la ventana de estabilidad sin incidencias.
-        _gpuStartupValidation.StartValidation(
+        _gpuValidationStarted = _gpuStartupValidation.StartValidation(
             profile.Id,
             GpuStatus.Name,
             GpuStatus.DriverVersion,
@@ -846,7 +936,7 @@ public sealed partial class MainViewModel
             if (!_gpuFanCurveEnabled && Settings.GpuFanManualActive)
             {
                 var (restored, auto) = await WaitWithTimeout(
-                    StartGpuWrite(_gpuControl.SetFanAuto), GpuWriteTimeoutMs);
+                    StartGpuWrite(_gpuControl.SetFanAuto, fanOnly: true), GpuWriteTimeoutMs);
                 if (!restored)
                 {
                     MarkGpuFault("El controlador no respondió al restaurar el ventilador.");
@@ -896,6 +986,7 @@ public sealed partial class MainViewModel
             }
             GpuStatus = snapshot ?? new GpuSnapshot();
             OnPropertyChanged(nameof(GpuCurveStateText));
+            RefreshGpuStartupStatus();
         }
         catch (Exception ex)
         {
@@ -1030,7 +1121,7 @@ public sealed partial class MainViewModel
             var curve = BuildFanCurve();
             curve.Enabled = true;
             // Puede esperar a otra escritura en curso (hasta 6 s): solo cuenta como avería pasado ese plazo.
-            var apply = StartGpuWrite(() => _gpuControl.ApplyFanCurve(curve, temperature));
+            var apply = StartGpuWrite(() => _gpuControl.ApplyFanCurve(curve, temperature), fanOnly: true);
             var (completed, result) = await WaitWithTimeout(apply, GpuWriteTimeoutMs);
             if (!completed)
             {
@@ -1230,6 +1321,7 @@ public sealed partial class MainViewModel
         if (result is { Success: true })
         {
             Settings.GpuVfApplied = false;
+            ReleaseActiveGpuProfile(vfRestored: true);
             _settingsService.ScheduleSave();
             GpuVfStatusText = "Curva V/F devuelta al automático. La configuración se conserva para reactivarla.";
             return;
@@ -1397,7 +1489,7 @@ public sealed partial class MainViewModel
         try
         {
             var (completed, result) = await WaitWithTimeout(
-                StartGpuWrite(_gpuControl.SetFanAuto), GpuWriteTimeoutMs);
+                StartGpuWrite(_gpuControl.SetFanAuto, fanOnly: true), GpuWriteTimeoutMs);
             if (!completed)
             {
                 MarkGpuFault("El controlador no respondió al restaurar el ventilador.");
@@ -1522,6 +1614,7 @@ public sealed partial class MainViewModel
             }
 
             GpuMemoryOffsetMhz = 0;
+            ReleaseActiveGpuProfile(vfRestored: true);
             _settingsService.ScheduleSave();
 
             var (read, curve) = await WaitWithTimeout(Task.Run(ReadGpuVfCurve), GpuReadTimeoutMs);
@@ -1589,6 +1682,7 @@ public sealed partial class MainViewModel
             Settings.GpuAppliedCoreOffsetMhz = 0;
             Settings.GpuAppliedMemoryOffsetMhz = 0;
             Settings.GpuAppliedVoltageOffsetMv = 0;
+            ReleaseActiveGpuProfile(vfRestored: false);
             _settingsService.ScheduleSave();
             GpuResultText = result.Message;
             StatusText = GpuResultText;
@@ -1673,6 +1767,7 @@ public sealed partial class MainViewModel
             GpuVfFrequencyOffsetMhz = 0;
             GpuVfMaxVoltageMv = 0;
             ClearGpuAppliedState();
+            ReleaseActiveGpuProfile(vfRestored: true);
             GpuVfPoints.Clear();
             _settingsService.ScheduleSave();
             OnPropertyChanged(nameof(GpuFanCurveEnabled));

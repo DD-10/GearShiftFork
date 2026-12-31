@@ -244,7 +244,7 @@
     <sys:String x:Key="Str_Gpu_014">New profile name</sys:String>
     <sys:String x:Key="Str_Gpu_015">Profile name, e.g. “Silent”</sys:String>
     <sys:String x:Key="Str_Gpu_135">Apply at startup</sys:String>
-    <sys:String x:Key="Str_Gpu_136">Applies this profile's fan curve, clocks, and voltage when Windows starts. The engine writes a marker before applying and clears it only after a 120 s stability window without incidents; after a crash or unexpected shutdown it stays disabled until you re-select and validate the profile.</sys:String>
+    <sys:String x:Key="Str_Gpu_136">Applies this profile's fan curve, clocks, and voltage when Windows starts. The engine writes a marker before applying and clears it only after a 120 s stability window without incidents; after a crash, an unexpected shutdown or a restart within those 120 s it stays disabled until you select the profile again. Only validated profiles are applied.</sys:String>
     <sys:String x:Key="Str_Gpu_138">Profile to apply at startup</sys:String>
     <sys:String x:Key="Str_Gpu_140">No profile</sys:String>
     <sys:String x:Key="Str_Gpu_016">Fan curve</sys:String>

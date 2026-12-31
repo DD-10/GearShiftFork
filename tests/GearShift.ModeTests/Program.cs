@@ -292,6 +292,52 @@ try
         if (ui.IsBlocked) throw new InvalidOperationException("Falló: un marcador con la ventana vencida debe retirarse.");
     }
 
+    // Reiniciar Windows con normalidad dentro de la ventana conserva el marcador; la interfaz lo ve
+    // como bloqueo en el arranque siguiente, pero no durante la ventana en curso.
+    var shutdownDir = Path.Combine(root, "gpu-orderly-shutdown");
+    Directory.CreateDirectory(shutdownDir);
+    using (var engine = new GpuStartupGuard(shutdownDir, isSafeMode: () => false, sessionToken: () => "a",
+        stabilityWindow: TimeSpan.FromMilliseconds(300)))
+    using (var ui = new GpuStartupGuard(shutdownDir, isSafeMode: () => false, sessionToken: () => "a"))
+    using (var nextUi = new GpuStartupGuard(shutdownDir, isSafeMode: () => false, sessionToken: () => "b"))
+    {
+        engine.KeepMarkerForNextBoot();
+        if (engine.IsBlocked) throw new InvalidOperationException("Falló: sin aplicación en curso no debe crearse un marcador.");
+        if (!engine.BeginApply("perfil-1", "GPU 1", "531.79")) throw new InvalidOperationException("Falló: BeginApply.");
+        if (!ui.IsBlocked || ui.StartupBlocked)
+            throw new InvalidOperationException("Falló: la ventana en curso no es un bloqueo.");
+        engine.KeepMarkerForNextBoot();
+        Thread.Sleep(600);
+        if (engine.StabilityWindowActive || !engine.TryReadMarker(out var kept) || kept is not { OrderlyShutdown: true, ProfileId: "perfil-1" })
+            throw new InvalidOperationException("Falló: el marcador debe sobrevivir al apagado y constar como ordenado.");
+        if (!nextUi.StartupBlocked || !nextUi.IsFromAnotherBoot(kept))
+            throw new InvalidOperationException("Falló: un marcador de otro arranque es un bloqueo.");
+
+        // Con inicio rápido, o si solo se reinició el motor, el arranque de Windows es el mismo: lo avisa el motor.
+        if (ui.StartupBlocked) throw new InvalidOperationException("Falló: aún nadie ha rechazado este marcador.");
+        engine.MarkStartupBlocked();
+        if (!ui.StartupBlocked) throw new InvalidOperationException("Falló: la interfaz debe ver el bloqueo del motor.");
+        ui.ClearStaleMarker();
+        if (engine.IsBlocked || ui.StartupBlocked)
+            throw new InvalidOperationException("Falló: un bloqueo debe poder retirarse sin esperar a que caduque.");
+    }
+
+    // La interfaz borra las incidencias mientras el motor sigue en marcha: no debe volver a apagar el arranque.
+    var sharedDir = Path.Combine(root, "gpu-shared-incidents");
+    Directory.CreateDirectory(sharedDir);
+    using (var engine = new GpuStartupGuard(sharedDir, isSafeMode: () => false))
+    using (var ui = new GpuStartupGuard(sharedDir, isSafeMode: () => false))
+    {
+        engine.RecordIncident();
+        engine.RecordIncident();
+        if (!ui.StartupDisabledByIncidents) throw new InvalidOperationException("Falló: la interfaz debe ver las incidencias.");
+        ui.ResetIncidents();
+        if (engine.StartupDisabledByIncidents)
+            throw new InvalidOperationException("Falló: el motor debe ver que se reiniciaron las incidencias.");
+        engine.RecordIncident();
+        AssertEqual("la cuenta empieza de cero", 1, ui.Incidents);
+    }
+
     // Corregir el reloj de Windows desplaza BootTime y BootTimeBias por igual: el arranque es el mismo.
     static byte[] TimeOfDay(long boot, long bias)
     {
@@ -355,6 +401,40 @@ try
     validationNow = validationNow.AddSeconds(600);
     if (crashed.PromoteIfStable() || crashed.HasPending || crashed.IsValidated("perfil-3", "GPU 1", "531.79"))
         throw new InvalidOperationException("Falló: un reinicio dentro de la ventana no valida el perfil.");
+
+    // Probar otro perfil no invalida el que se aplica al arrancar.
+    var several = new GpuProfileValidationStore(validationDir, now: () => validationNow,
+        stabilityWindow: TimeSpan.FromSeconds(120));
+    several.StartValidation("perfil-4", "GPU 1", "531.79", "huella");
+    validationNow = validationNow.AddSeconds(121);
+    if (!several.PromoteIfStable() || !several.IsValidated("perfil-4", "GPU 1", "531.79", "huella")
+        || !several.IsValidated("perfil-1", "GPU 1", "531.79"))
+        throw new InvalidOperationException("Falló: cada perfil debe conservar su propia validación.");
+    if (several.IsValidated("perfil-4", "GPU 1", "531.79", "editado"))
+        throw new InvalidOperationException("Falló: un perfil editado debe volver a validarse.");
+    if (!several.IsValidated("perfil-4", "GPU 1", "", "huella"))
+        throw new InvalidOperationException("Falló: una versión de controlador ilegible no es un cambio.");
+
+    // Un fallo retira la validación anterior de ese perfil, no una posterior ni la de otros.
+    several.Revoke("perfil-4", validationNow.AddSeconds(-1));
+    if (!several.IsValidated("perfil-4", "GPU 1", "531.79", "huella"))
+        throw new InvalidOperationException("Falló: una validación posterior al fallo debe conservarse.");
+    several.Revoke("perfil-4", validationNow);
+    if (several.IsValidated("perfil-4", "GPU 1", "531.79", "huella") || !several.IsValidated("perfil-1", "GPU 1", "531.79"))
+        throw new InvalidOperationException("Falló: solo se retira la validación del perfil que falló.");
+
+    // Formato anterior: un único perfil en el archivo.
+    var legacyDir = Path.Combine(root, "gpu-validation-legacy");
+    Directory.CreateDirectory(legacyDir);
+    File.WriteAllText(Path.Combine(legacyDir, "gpu-profile-validation.json"),
+        """{"ProfileId":"antiguo","GpuId":"GPU 1","DriverVersion":"531.79","Fingerprint":"x","TimestampUtc":"2026-01-01T00:00:00+00:00"}""");
+    var legacy = new GpuProfileValidationStore(legacyDir, now: () => validationNow, stabilityWindow: TimeSpan.FromSeconds(120));
+    if (!legacy.IsValidated("antiguo", "GPU 1", "531.79", "x"))
+        throw new InvalidOperationException("Falló: debe leerse la validación guardada por la versión anterior.");
+    legacy.StartValidation("nuevo", "GPU 1", "531.79", "y");
+    validationNow = validationNow.AddSeconds(121);
+    if (!legacy.PromoteIfStable() || !legacy.IsValidated("antiguo", "GPU 1", "531.79", "x") || !legacy.IsValidated("nuevo", "GPU 1", "531.79", "y"))
+        throw new InvalidOperationException("Falló: al migrar el formato no debe perderse la validación anterior.");
 
     Console.WriteLine("OK: validación de perfil de arranque (ventana, incidencias, hardware) validada.");
     return 0;

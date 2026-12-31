@@ -244,7 +244,7 @@
     <sys:String x:Key="Str_Gpu_014">Nombre del nuevo perfil</sys:String>
     <sys:String x:Key="Str_Gpu_015">Nombre del perfil, p. ej. «Silencioso»</sys:String>
     <sys:String x:Key="Str_Gpu_135">Aplicar al iniciar</sys:String>
-    <sys:String x:Key="Str_Gpu_136">Aplica la curva del ventilador, los relojes y el voltaje de este perfil al iniciar Windows. El motor escribe un marcador antes de aplicar y lo limpia solo tras una ventana de estabilidad de 120 s sin incidentes; tras un cierre inesperado o bloqueo, se mantiene desactivado hasta que vuelvas a seleccionar y validar el perfil.</sys:String>
+    <sys:String x:Key="Str_Gpu_136">Aplica la curva del ventilador, los relojes y el voltaje de este perfil al iniciar Windows. El motor escribe un marcador antes de aplicar y lo limpia solo tras una ventana de estabilidad de 120 s sin incidentes; tras un bloqueo, un cierre inesperado o un reinicio dentro de esos 120 s, se mantiene desactivado hasta que vuelvas a seleccionar el perfil. Solo se aplican perfiles ya validados.</sys:String>
     <sys:String x:Key="Str_Gpu_138">Perfil que se aplicará al iniciar</sys:String>
     <sys:String x:Key="Str_Gpu_140">Sin perfil</sys:String>
     <sys:String x:Key="Str_Gpu_016">Curva de ventilador</sys:String>

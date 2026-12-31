@@ -13,6 +13,9 @@ namespace GearShift.Services;
 /// </summary>
 public sealed class GpuStartupGuard : IDisposable
 {
+    /// <summary>Perfil del marcador cuando se reaplica lo último confirmado y no un perfil con nombre.</summary>
+    public const string LastAppliedProfileId = "ultima-configuracion";
+
     private const int StabilityWindowSeconds = 120;
     private const int MaxIncidents = 2;
 
@@ -30,8 +33,10 @@ public sealed class GpuStartupGuard : IDisposable
 
     private Timer? _windowTimer;
     private int _incidents;
+    private bool _incidentsUnsaved;
     private bool _disposed;
     private bool _markerCorrupt;
+    private bool _startupBlocked;
     private string _lastError = "";
     private string? _blockedProfileId;
     private DateTimeOffset? _blockedSince;
@@ -72,6 +77,23 @@ public sealed class GpuStartupGuard : IDisposable
         get { lock (_sync) return _markerCorrupt; }
     }
 
+    /// <summary>
+    /// El marcador es de otro arranque de Windows o el motor ya lo rechazó: no es la ventana de
+    /// estabilidad en curso. No se deduce por antigüedad: el reloj puede cambiar y el marcador
+    /// existe unos instantes más que la ventana. Uno ilegible no cuenta: puede estar en uso.
+    /// </summary>
+    public bool StartupBlocked
+    {
+        get
+        {
+            lock (_sync)
+            {
+                RefreshMarkerFieldsCore(out _);
+                return _startupBlocked;
+            }
+        }
+    }
+
     /// <summary>El sistema está en modo seguro y no se deben escribir valores en la GPU.</summary>
     public bool IsSafeMode => _isSafeMode() && !BypassSafeModeActive;
 
@@ -82,7 +104,8 @@ public sealed class GpuStartupGuard : IDisposable
         {
             lock (_sync)
             {
-                if (File.Exists(_incidentsPath)) _incidents = ReadIncidentsFromDisk();
+                // La interfaz borra el archivo al volver a habilitar el arranque: el motor debe verlo.
+                if (!_incidentsUnsaved) _incidents = ReadIncidentsFromDisk();
                 return _incidents;
             }
         }
@@ -178,6 +201,10 @@ public sealed class GpuStartupGuard : IDisposable
             if (!DurableIo.DeleteIfExists(_markerPath, out var error))
             {
                 _lastError = error;
+                // Un marcador que se queda bloquearía el siguiente arranque sin motivo: se reintenta.
+                if (fromTimer)
+                    _windowTimer = new Timer(_ => OnStabilityWindowElapsed(), null,
+                        TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan);
                 return false;
             }
             _lastError = "";
@@ -194,11 +221,9 @@ public sealed class GpuStartupGuard : IDisposable
         var changed = false;
         lock (_sync)
         {
-            var count = Math.Min(MaxIncidents, ReadIncidentsFromDisk() + 1);
-            if (DurableIo.WriteAllTextAtomic(_incidentsPath, count.ToString(), out var error))
-                _lastError = "";
-            else
-                _lastError = error;
+            var count = Math.Min(MaxIncidents, (_incidentsUnsaved ? _incidents : ReadIncidentsFromDisk()) + 1);
+            _incidentsUnsaved = !DurableIo.WriteAllTextAtomic(_incidentsPath, count.ToString(), out var error);
+            _lastError = error;
             _incidents = count;
 
             // Una incidencia durante la ventana invalida la aplicación: el marcador se conserva
@@ -231,6 +256,38 @@ public sealed class GpuStartupGuard : IDisposable
     }
 
     /// <summary>
+    /// Windows se apaga o reinicia antes de completar la ventana: el marcador se conserva, porque un
+    /// reinicio normal también es la salida de una pantalla en negro. Se anota que fue ordenado.
+    /// </summary>
+    public void KeepMarkerForNextBoot()
+    {
+        lock (_sync)
+        {
+            if (_windowTimer is null) return;
+            DisposeTimerCore();
+            UpdateMarkerCore(marker => marker.OrderlyShutdown = true);
+        }
+    }
+
+    /// <summary>El motor no aplicó nada por este marcador: la interfaz (otro proceso) debe avisarlo.</summary>
+    public void MarkStartupBlocked()
+    {
+        lock (_sync) UpdateMarkerCore(marker => marker.Blocked = true);
+    }
+
+    private void UpdateMarkerCore(Action<StartupMarker> change)
+    {
+        RefreshMarkerFieldsCore(out _, out var marker);
+        if (marker is null) return;
+        change(marker);
+        DurableIo.WriteAllTextAtomic(_markerPath, JsonSerializer.Serialize(marker, JsonOptions), out _lastError);
+    }
+
+    /// <summary>true si el marcador se escribió en otro arranque de Windows.</summary>
+    public bool IsFromAnotherBoot(StartupMarker marker)
+        => !string.Equals(marker.SessionToken, _sessionToken(), StringComparison.Ordinal);
+
+    /// <summary>
     /// Retira un bloqueo anterior, pero respeta el marcador de una aplicación en curso: mientras
     /// dura su ventana de estabilidad es lo único que detendría un perfil inestable tras un bloqueo.
     /// </summary>
@@ -239,7 +296,7 @@ public sealed class GpuStartupGuard : IDisposable
         lock (_sync)
         {
             RefreshMarkerFieldsCore(out _, out var marker);
-            if (marker is not null && string.Equals(marker.SessionToken, _sessionToken(), StringComparison.Ordinal))
+            if (marker is { Blocked: false } && !IsFromAnotherBoot(marker))
             {
                 var age = _now() - marker.TimestampUtc;
                 if (age >= TimeSpan.Zero && age < _stabilityWindow) return;
@@ -355,6 +412,7 @@ public sealed class GpuStartupGuard : IDisposable
     private void RefreshMarkerFieldsCore(out bool exists, out StartupMarker? marker)
     {
         marker = null;
+        _startupBlocked = false;
         try
         {
             exists = File.Exists(_markerPath);
@@ -364,8 +422,7 @@ public sealed class GpuStartupGuard : IDisposable
                 ClearBlockedFieldsCore();
                 return;
             }
-            var json = File.ReadAllText(_markerPath);
-            var parsed = JsonSerializer.Deserialize<StartupMarker>(json, JsonOptions);
+            var parsed = JsonSerializer.Deserialize<StartupMarker>(DurableIo.ReadAllTextShared(_markerPath), JsonOptions);
             if (parsed is null || string.IsNullOrWhiteSpace(parsed.ProfileId))
             {
                 _markerCorrupt = true;
@@ -373,6 +430,7 @@ public sealed class GpuStartupGuard : IDisposable
                 return;
             }
             marker = parsed;
+            _startupBlocked = parsed.Blocked || IsFromAnotherBoot(parsed);
             _markerCorrupt = false;
             _blockedProfileId = parsed.ProfileId;
             _blockedGpuId = parsed.GpuId;
@@ -405,6 +463,7 @@ public sealed class GpuStartupGuard : IDisposable
     private void ResetIncidentsCore()
     {
         _incidents = 0;
+        _incidentsUnsaved = false;
         if (!DurableIo.DeleteIfExists(_incidentsPath, out var error)) _lastError = error;
         else _lastError = "";
     }
@@ -413,7 +472,7 @@ public sealed class GpuStartupGuard : IDisposable
     {
         try
         {
-            if (File.Exists(_incidentsPath) && int.TryParse(File.ReadAllText(_incidentsPath), out var incidents))
+            if (File.Exists(_incidentsPath) && int.TryParse(DurableIo.ReadAllTextShared(_incidentsPath), out var incidents))
                 return Math.Clamp(incidents, 0, MaxIncidents);
         }
         catch { }
@@ -473,6 +532,12 @@ public sealed class StartupMarker
     public string DriverVersion { get; set; } = "";
     public DateTimeOffset TimestampUtc { get; set; }
     public string SessionToken { get; set; } = "";
+
+    /// <summary>Windows se cerró con normalidad antes de completar la ventana.</summary>
+    public bool OrderlyShutdown { get; set; }
+
+    /// <summary>El motor encontró este marcador al iniciar y no aplicó nada.</summary>
+    public bool Blocked { get; set; }
 }
 
 /// <summary>Perfil activo registrado para detectar cierres o apagados inesperados.</summary>
@@ -515,6 +580,16 @@ internal static class DurableIo
             try { if (File.Exists(temp)) File.Delete(temp); } catch { }
             return false;
         }
+    }
+
+    /// <summary>
+    /// Lee sin impedir que el otro proceso (motor o interfaz) reemplace o borre el archivo mientras tanto.
+    /// </summary>
+    public static string ReadAllTextShared(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return reader.ReadToEnd();
     }
 
     public static bool DeleteIfExists(string path, out string error)

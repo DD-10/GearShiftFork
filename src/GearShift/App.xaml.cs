@@ -148,7 +148,11 @@ public partial class App : Application
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             _engineMode = true;
             // Apagar o reiniciar Windows es un cierre ordenado, aunque el proceso termine enseguida.
-            SessionEnding += (_, _) => { try { _engine?.MarkCleanStop(); } catch { } };
+            SessionEnding += (_, args) =>
+            {
+                try { _engine?.MarkCleanStop(shuttingDown: args.ReasonSessionEnding == ReasonSessionEnding.Shutdown); }
+                catch { }
+            };
             StartEngineMode(!e.Args.Contains(EngineLauncher.StartedFromUiArgument, StringComparer.OrdinalIgnoreCase));
             return;
         }

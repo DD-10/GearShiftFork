@@ -76,9 +76,6 @@ public sealed class EngineService : IDisposable
     /// </summary>
     public bool LoadStartupProfile { get; init; } = true;
 
-    // Identificador del marcador cuando se reaplica lo último confirmado y no un perfil con nombre.
-    private const string LastAppliedProfileId = "ultima-configuracion";
-
     // Ciclos de 3 s seguidos sin terminar (30 s) para dar por colgado al controlador.
     private const int GpuStalledTickLimit = 10;
 
@@ -420,7 +417,13 @@ public sealed class EngineService : IDisposable
                 {
                     _gpuProfileValidation.CancelPending();
                     EngineLog.Write("[GPU] Incidencia: el equipo se reinició de forma inesperada con un perfil de GPU activo.");
+                    // Con la segunda se apaga el arranque: esos relojes no pueden volver como «lo último aplicado».
+                    if (LoadStartupProfile && _gpuStartupGuard.StartupDisabledByIncidents)
+                        settings.GpuTuningApplied = settings.GpuVfApplied = false;
                 }
+                // Al iniciar sesión, una validación a medias es de antes de apagar. El inicio rápido
+                // conserva el identificador de arranque y el tiempo transcurrido la daría por buena.
+                if (LoadStartupProfile) _gpuProfileValidation.CancelPending();
 
                 // Marcador pendiente: el arranque anterior no completó la ventana de
                 // estabilidad (fallo del motor o apagado inesperado). No se aplica nada;
@@ -429,7 +432,20 @@ public sealed class EngineService : IDisposable
                 if (_gpuStartupGuard.IsBlocked)
                 {
                     _gpuStartupGuard.TryReadMarker(out var marker);
+                    _gpuStartupGuard.MarkStartupBlocked();
                     _gpuProfileValidation.CancelPending();
+                    // Un reinicio normal no prueba que falle: basta con volver a activarlo. Un marcador
+                    // ilegible sí cuenta como fallo: lo habitual es que lo dañara un corte de corriente.
+                    if (marker is not { OrderlyShutdown: true })
+                    {
+                        if ((marker?.ProfileId ?? settings.GpuStartupProfileId) is { } failedId)
+                            _gpuProfileValidation.Revoke(failedId, marker?.TimestampUtc ?? DateTimeOffset.UtcNow);
+                        // Lo que bloqueó el equipo no puede volver como «lo último aplicado». Al iniciar
+                        // sesión tras otro arranque la GPU ya tiene sus valores de fábrica; los
+                        // deslizadores y el perfil se conservan para editarlos.
+                        if (LoadStartupProfile && (marker is null || _gpuStartupGuard.IsFromAnotherBoot(marker)))
+                            settings.GpuTuningApplied = settings.GpuVfApplied = false;
+                    }
                     DisableGpuStartup(settings, "la aplicación previa del perfil \"" +
                         (marker?.ProfileId ?? "(desconocido)") + "\" no completó la ventana de estabilidad (120 s).");
                     return;
@@ -441,7 +457,15 @@ public sealed class EngineService : IDisposable
             _gpuLastFaulted = _gpu.IsFaulted;
 
             if (_gpuStartupGuard.StartupDisabledByIncidents && settings.GpuApplyOnStartup)
+            {
+                if (settings.GpuStartupProfileId is { } unstableId)
+                    _gpuProfileValidation.Revoke(unstableId, DateTimeOffset.UtcNow);
                 DisableGpuStartup(settings, "dos incidencias con un perfil activo.");
+            }
+
+            // Antes de las salidas tempranas: el usuario puede validar un perfil con el arranque
+            // apagado, o uno sin relojes ni curva.
+            if (!_gpu.IsFaulted) _gpuProfileValidation.PromoteIfStable();
 
             if (!_gpuStartupAllowed)
             {
@@ -464,8 +488,6 @@ public sealed class EngineService : IDisposable
                     }
                     // Nadie mantiene ya la curva: el ventilador no puede quedarse fijo en el último nivel.
                     ReleaseLeftoverFan(settings);
-                    // El usuario puede aplicar y validar un perfil aunque el arranque esté apagado.
-                    _gpuProfileValidation.PromoteIfStable();
                     return;
                 }
             }
@@ -556,9 +578,6 @@ public sealed class EngineService : IDisposable
                 && (!settings.GpuFanCurveEnabled || _fanCurveActive))
                 StartProfileValidation(settings, startupProfile.Id,
                     settings.GpuStartupGpuId ?? "", settings.GpuStartupDriverVersion ?? "");
-            // Si la aplicación ya superó la ventana de estabilidad, la validación
-            // pendiente se promueve; así el perfil queda listo para el siguiente arranque.
-            _gpuProfileValidation.PromoteIfStable();
         }
         catch (Exception ex)
         {
@@ -595,6 +614,7 @@ public sealed class EngineService : IDisposable
     {
         _gpuStartupProfile = null;
         _gpuStartupAllowed = false;
+        _gpuStartupSkippedLogged = true; // el motivo ya está en el registro
         _gpuSkippedFanToken = settings.GpuFanCurveToken;
     }
 
@@ -628,15 +648,14 @@ public sealed class EngineService : IDisposable
         profile = _gpuStartupProfile;
         _gpuStartupProfile = null;
 
-        // Revalida si cambió la GPU o el controlador: el perfil de arranque no se aplica a
-        // ciegas sobre un hardware distinto. Un dato vacío (aún sin guardar o que Windows no
-        // pudo leer) no se considera un cambio.
-        static bool Changed(string? saved, string current) => !string.IsNullOrEmpty(saved)
-            && !string.IsNullOrEmpty(current) && !string.Equals(saved, current, StringComparison.Ordinal);
-        if (profile is not null && (Changed(settings.GpuStartupGpuId, snap.Name)
-            || Changed(settings.GpuStartupDriverVersion, snap.DriverVersion)))
+        // Un perfil solo se aplica al arrancar si ya superó la ventana con estos mismos valores en
+        // esta GPU y controlador: recién creado, editado o tras cambiar de controlador, aún no se
+        // sabe si es estable. Sigue elegido: al validarlo volverá a aplicarse.
+        if (profile is not null && !_gpuProfileValidation.IsValidated(
+            profile.Id, snap.Name, snap.DriverVersion, profile.ComputeFingerprint()))
         {
-            DisableGpuStartup(settings, "cambió la GPU o el controlador; revalide el perfil.");
+            EngineLog.Write($"[GPU] Arranque automático omitido: el perfil «{profile.Name}» no está validado con esta GPU y controlador. Aplícalo y espera 120 s sin incidencias.");
+            SkipGpuStartup(settings);
             return false;
         }
 
@@ -648,7 +667,7 @@ public sealed class EngineService : IDisposable
 
         // El motor se está cerrando: un marcador escrito ahora parecería un bloqueo.
         if (_stopping) return false;
-        if (risky && !_gpuStartupGuard.BeginApply(profile?.Id ?? LastAppliedProfileId, snap.Name, snap.DriverVersion))
+        if (risky && !_gpuStartupGuard.BeginApply(profile?.Id ?? GpuStartupGuard.LastAppliedProfileId, snap.Name, snap.DriverVersion))
         {
             EngineLog.Write("[GPU] Arranque automático omitido: no se pudo escribir el marcador de seguridad. " + _gpuStartupGuard.LastError);
             SkipGpuStartup(settings);
@@ -665,7 +684,7 @@ public sealed class EngineService : IDisposable
 
         if (risky)
             _gpuActiveProfileMarked = _gpuStartupGuard.MarkProfileActive(
-                profile?.Id ?? LastAppliedProfileId, snap.Name, snap.DriverVersion);
+                profile?.Id ?? GpuStartupGuard.LastAppliedProfileId, snap.Name, snap.DriverVersion);
         return true;
     }
 
@@ -684,12 +703,21 @@ public sealed class EngineService : IDisposable
     }
 
     /// <summary>
-    /// Cierre ordenado (parada del motor o fin de sesión de Windows): no es un bloqueo, así que
-    /// se retiran el perfil activo y el marcador. Tras una incidencia el marcador se conserva.
+    /// Cierre ordenado: no es un bloqueo, así que se retira el perfil activo y, si solo se detiene el
+    /// motor, también el marcador. Al apagar o reiniciar Windows (<paramref name="shuttingDown"/>) el
+    /// marcador de una ventana sin terminar se conserva: reiniciar es lo que haría el usuario con la
+    /// pantalla en negro, y el perfil volvería a aplicarse en cada arranque.
     /// </summary>
-    public void MarkCleanStop()
+    public void MarkCleanStop(bool shuttingDown = false)
     {
         _stopping = true;
+        if (shuttingDown)
+        {
+            _gpuStartupGuard.KeepMarkerForNextBoot();
+            // Con el inicio rápido Windows conserva el identificador de arranque: una validación a
+            // medias parecería completa al volver a encender.
+            if (_gpu.IsFaulted || !_gpuProfileValidation.PromoteIfStable()) _gpuProfileValidation.CancelPending();
+        }
         ClearSafetyRecords();
     }
 

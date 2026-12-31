@@ -13,16 +13,22 @@
 | 1.3 | Dos incidentes (TDR/apagado inesperado) mientras perfil activo | Aplicar-en-arranque se deshabilita automáticamente | ⬜ |
 | 1.3b | Un solo incidente | Aplicar-en-arranque sigue habilitado (contador = 1) | ⬜ |
 | 1.4 | Archivo de marcador corrupto (JSON inválido) | Motor inicia sin bloqueo, ignora marcador, continúa con valores de stock | ⬜ |
-| 1.5 | Cambio de GPU o versión de controlador | Se fuerza revalidación del perfil guardado | ⬜ |
+| 1.5 | Cambio de GPU o versión de controlador | El perfil sigue elegido pero no se aplica hasta revalidarlo; el estado lo indica | ⬜ |
 | 1.6 | Modo seguro (Safe Mode) | Saltar escrituras GPU, mostrar aviso | ⬜ |
 | 1.7 | Engine kill repentino durante apply | Al reiniciar, marcador todavía presente → no reaplicar | ⬜ |
-| 1.9 | Elegir un perfil de arranque y reiniciar Windows | El motor aplica los valores de ese perfil, no los últimos usados | ⬜ |
+| 1.9 | Elegir un perfil de arranque ya validado y reiniciar Windows | El motor aplica los valores de ese perfil, no los últimos usados | ⬜ |
 | 1.10 | Sin perfil elegido, ajuste aplicado, apagado forzado dentro de los 120 s | Al volver a iniciar no se aplica nada y la opción queda desactivada | ⬜ |
-| 1.11 | Reiniciar o apagar Windows con normalidad, dos veces, con un perfil activo | No cuenta como incidencia; el perfil se sigue aplicando | ⬜ |
+| 1.11 | Reiniciar o apagar Windows con normalidad, dos veces, con un perfil activo desde hace más de 120 s | No cuenta como incidencia; el perfil se sigue aplicando | ⬜ |
 | 1.12 | Terminar el motor a la fuerza en los primeros 120 s con la curva activa y volver a iniciarlo sin reiniciar Windows | El ventilador vuelve al automático; no queda fijo en el último nivel | ⬜ |
 | 1.13 | Solo curva de ventilador, apagado forzado al minuto de iniciar sesión | La curva se sigue aplicando en el siguiente inicio | ⬜ |
 | 1.14 | Detener el motor nada más iniciarlo | El siguiente inicio no lo trata como un bloqueo | ⬜ |
 | 1.15 | Cambiar la hora de Windows durante la validación de un perfil | La validación termina con normalidad | ⬜ |
+| 1.16 | Reiniciar Windows con normalidad antes de 120 s con un perfil recién aplicado al arrancar | No se aplica en el siguiente inicio y la página GPU lo explica; el perfil sigue validado y basta con volver a elegirlo y activar la opción | ⬜ |
+| 1.17 | Repetir 1.16 con «Apagar» e inicio rápido activado | Mismo resultado que 1.16 | ⬜ |
+| 1.18 | Elegir para el arranque un perfil sin aplicar, o editar el elegido, y reiniciar | No se aplica; el estado dice que está pendiente hasta aplicarlo y esperar 120 s | ⬜ |
+| 1.19 | Tras un bloqueo con apagado forzado (y también tras dos incidencias), reactivar la opción sin elegir perfil y reiniciar | No vuelven los relojes que bloquearon el equipo | ⬜ |
+| 1.20 | Con el motor detenido, aplicar un perfil y esperar más de 120 s en la página GPU | El perfil pasa a validado | ⬜ |
+| 1.21 | Con dos incidencias registradas y el motor en marcha, volver a activar la opción | Sigue activada; el motor no la apaga otra vez | ⬜ |
 | 1.8 | Bypass manual documentado | Existe procedimiento documentado para desbloquear apply-en-arranque si queda en estado bloqueado | ⬜ |
 
 ## 2. Fan Curve — Permanent Endpoints

@@ -70,33 +70,53 @@ public sealed class GpuProfileValidationStore
             }
             if (_now() - pending.TimestampUtc < _window) return false;
 
-            var validated = new ValidationRecord
+            // Una validación por perfil: probar otro no invalida el que se aplica al arrancar.
+            var validated = ReadValidated();
+            validated.RemoveAll(r => string.Equals(r.ProfileId, pending.ProfileId, StringComparison.Ordinal));
+            validated.Add(new ValidationRecord
             {
                 ProfileId = pending.ProfileId,
                 GpuId = pending.GpuId,
                 DriverVersion = pending.DriverVersion,
                 Fingerprint = pending.Fingerprint,
                 TimestampUtc = _now()
-            };
-            if (!DurableIo.WriteAllTextAtomic(_validatedPath,
-                JsonSerializer.Serialize(validated, JsonOptions), out _))
-                return false;
+            });
+            if (!SaveValidated(validated)) return false;
             DurableIo.DeleteIfExists(_pendingPath, out _);
             return true;
         }
     }
 
-    /// <summary>True si el perfil sobrevivió la ventana en esta misma GPU y controlador.</summary>
+    /// <summary>
+    /// True si el perfil sobrevivió la ventana en esta misma GPU y controlador. Una versión de
+    /// controlador vacía (Windows no pudo leerla) no se considera un cambio.
+    /// </summary>
     public bool IsValidated(string profileId, string gpuId, string driverVersion, string fingerprint = "")
     {
         lock (_sync)
         {
-            var record = Read(_validatedPath);
+            var record = ReadValidated().FirstOrDefault(r =>
+                string.Equals(r.ProfileId, profileId, StringComparison.Ordinal));
             return record is not null
-                && string.Equals(record.ProfileId, profileId, StringComparison.Ordinal)
                 && string.Equals(record.GpuId, gpuId, StringComparison.Ordinal)
-                && string.Equals(record.DriverVersion, driverVersion, StringComparison.Ordinal)
+                && (string.IsNullOrEmpty(record.DriverVersion) || string.IsNullOrEmpty(driverVersion)
+                    || string.Equals(record.DriverVersion, driverVersion, StringComparison.Ordinal))
                 && string.Equals(record.Fingerprint, fingerprint, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// Retira la validación de un perfil que falló. Una posterior a <paramref name="failedAt"/> se
+    /// conserva: el usuario ya lo volvió a probar después de ese fallo.
+    /// </summary>
+    public void Revoke(string profileId, DateTimeOffset failedAt)
+    {
+        lock (_sync)
+        {
+            var validated = ReadValidated();
+            if (validated.RemoveAll(r => r.TimestampUtc <= failedAt
+                && string.Equals(r.ProfileId, profileId, StringComparison.Ordinal)) > 0)
+                SaveValidated(validated);
         }
     }
 
@@ -116,12 +136,32 @@ public sealed class GpuProfileValidationStore
         }
     }
 
+    private bool SaveValidated(List<ValidationRecord> records)
+        => DurableIo.WriteAllTextAtomic(_validatedPath, JsonSerializer.Serialize(records, JsonOptions), out _);
+
+    /// <summary>Admite el formato anterior, que guardaba un solo perfil.</summary>
+    private List<ValidationRecord> ReadValidated()
+    {
+        try
+        {
+            if (!File.Exists(_validatedPath)) return new();
+            var json = DurableIo.ReadAllTextShared(_validatedPath);
+            if (!json.TrimStart().StartsWith('['))
+                return Read(_validatedPath) is { } single ? new() { single } : new();
+            return (JsonSerializer.Deserialize<List<ValidationRecord?>>(json, JsonOptions) ?? new())
+                .OfType<ValidationRecord>()
+                .Where(r => !string.IsNullOrWhiteSpace(r.ProfileId))
+                .ToList();
+        }
+        catch { return new(); }
+    }
+
     private static ValidationRecord? Read(string path)
     {
         try
         {
             if (!File.Exists(path)) return null;
-            var record = JsonSerializer.Deserialize<ValidationRecord>(File.ReadAllText(path), JsonOptions);
+            var record = JsonSerializer.Deserialize<ValidationRecord>(DurableIo.ReadAllTextShared(path), JsonOptions);
             return string.IsNullOrWhiteSpace(record?.ProfileId) ? null : record;
         }
         catch { return null; }

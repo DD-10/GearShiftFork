@@ -389,6 +389,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _settingsService.ScheduleSave();
         }
 
+        if (!isUiShot) ForgetCrashedGpuSettings();
         _ = InitializeGpuAsync();
         if (!isUiShot) SyncResidentServicesLoop();
 
@@ -646,6 +647,7 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             try { _gameMemoryGuard.RestoreAll(); } catch { }
         }
+        try { CompleteGpuValidation(); } catch { }
         // Al cerrar, volcamos el guardado que estuviera esperando los 200 ms del debounce.
         try { _settingsService.FlushPendingSave(); } catch { }
 
