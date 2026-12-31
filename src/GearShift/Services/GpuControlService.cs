@@ -100,8 +100,9 @@ public sealed class GpuControlService : IDisposable
 
     // NVAPI no ofrece cancelación: si el controlador no responde, el hilo queda atrapado
     // dentro de la llamada nativa. Como máximo se espera este tiempo a la sección crítica y
-    // luego se desactivan nuevas escrituras para no acumular hilos colgados.
-    private const int GpuLockTimeoutMs = 5000;
+    // luego se desactivan nuevas escrituras para no acumular hilos colgados. Debe superar lo que
+    // la interfaz concede a una escritura lenta (6 s), o una espera normal parecería un bloqueo.
+    private const int GpuLockTimeoutMs = 7000;
 
     /// <summary>Cada adaptador conserva su propia línea base; no se sobrescriben entre GPU.</summary>
     private string BackupFileName => $"gpu-backup-{_selectedGpuIndex}.json";
@@ -187,6 +188,17 @@ public sealed class GpuControlService : IDisposable
 
     /// <summary>Nombres de todas las GPU NVIDIA detectadas.</summary>
     public IReadOnlyList<string> GpuNames => _gpus.Select(g => g.Name).ToList();
+
+    /// <summary>
+    /// Solo la carga de la GPU, sin temperatura, relojes ni ventilador. No espera: devuelve null si
+    /// NVAPI no está lista, si hay otra operación en curso o si el controlador no informa la carga.
+    /// </summary>
+    public double? TryReadLoadPercent()
+    {
+        if (_faulted || _disposed || _gpu == IntPtr.Zero || !Monitor.TryEnter(_sync)) return null;
+        try { return NvApi.GetGpuUtilization(_gpu, out var percent) == NvApi.Ok ? percent : null; }
+        finally { Monitor.Exit(_sync); }
+    }
 
     /// <summary>Nombre de la GPU seleccionada.</summary>
     public string SelectedGpuName => _gpuName;

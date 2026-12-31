@@ -270,6 +270,43 @@ try
         if (!late.StartupDisabledByIncidents)
             throw new InvalidOperationException("Falló: dos cierres inesperados deben desactivar el arranque.");
 
+    // Elegir otro perfil no debe borrar el marcador de una aplicación en curso; un bloqueo de otro
+    // arranque, o uno cuya ventana ya pasó, sí se retira.
+    var staleDir = Path.Combine(root, "gpu-stale-marker");
+    Directory.CreateDirectory(staleDir);
+    var staleNow = DateTimeOffset.UtcNow;
+    using (var engine = new GpuStartupGuard(staleDir, isSafeMode: () => false, now: () => staleNow, sessionToken: () => "a"))
+    using (var ui = new GpuStartupGuard(staleDir, isSafeMode: () => false, now: () => staleNow, sessionToken: () => "a"))
+    using (var nextBoot = new GpuStartupGuard(staleDir, isSafeMode: () => false, now: () => staleNow, sessionToken: () => "b"))
+    {
+        if (!engine.BeginApply("perfil-1", "GPU 1", "531.79")) throw new InvalidOperationException("Falló: BeginApply.");
+        staleNow = staleNow.AddSeconds(60);
+        ui.ClearStaleMarker();
+        if (!ui.IsBlocked) throw new InvalidOperationException("Falló: se borró el marcador de una aplicación en curso.");
+        nextBoot.ClearStaleMarker();
+        if (nextBoot.IsBlocked) throw new InvalidOperationException("Falló: el bloqueo de otro arranque debe poder retirarse.");
+        engine.ClearMarker();
+        if (!engine.BeginApply("perfil-1", "GPU 1", "531.79")) throw new InvalidOperationException("Falló: segundo BeginApply.");
+        staleNow = staleNow.AddSeconds(121);
+        ui.ClearStaleMarker();
+        if (ui.IsBlocked) throw new InvalidOperationException("Falló: un marcador con la ventana vencida debe retirarse.");
+    }
+
+    // Corregir el reloj de Windows desplaza BootTime y BootTimeBias por igual: el arranque es el mismo.
+    static byte[] TimeOfDay(long boot, long bias)
+    {
+        var info = new byte[48];
+        BitConverter.GetBytes(boot).CopyTo(info, 0);
+        BitConverter.GetBytes(bias).CopyTo(info, 32);
+        return info;
+    }
+    var bootToken = GpuStartupGuard.BootToken(TimeOfDay(133_000_000_000_000_000, 0));
+    if (GpuStartupGuard.BootToken(TimeOfDay(133_000_000_050_000_000, 50_000_000)) != bootToken
+        || GpuStartupGuard.BootToken(TimeOfDay(132_999_999_950_000_000, -50_000_000)) != bootToken)
+        throw new InvalidOperationException("Falló: corregir el reloj no debe parecer un reinicio.");
+    if (GpuStartupGuard.BootToken(TimeOfDay(133_000_000_600_000_000, 0)) == bootToken)
+        throw new InvalidOperationException("Falló: un arranque posterior debe tener otro identificador.");
+
     Console.WriteLine("OK: escenarios de fallo, corrupción, bypass y sesión activa validados.");
 
     // Validación de perfil de arranque: solo tras aplicar y superar la ventana sin incidencias.

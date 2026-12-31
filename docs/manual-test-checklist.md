@@ -19,6 +19,10 @@
 | 1.9 | Elegir un perfil de arranque y reiniciar Windows | El motor aplica los valores de ese perfil, no los últimos usados | ⬜ |
 | 1.10 | Sin perfil elegido, ajuste aplicado, apagado forzado dentro de los 120 s | Al volver a iniciar no se aplica nada y la opción queda desactivada | ⬜ |
 | 1.11 | Reiniciar o apagar Windows con normalidad, dos veces, con un perfil activo | No cuenta como incidencia; el perfil se sigue aplicando | ⬜ |
+| 1.12 | Terminar el motor a la fuerza en los primeros 120 s con la curva activa y volver a iniciarlo sin reiniciar Windows | El ventilador vuelve al automático; no queda fijo en el último nivel | ⬜ |
+| 1.13 | Solo curva de ventilador, apagado forzado al minuto de iniciar sesión | La curva se sigue aplicando en el siguiente inicio | ⬜ |
+| 1.14 | Detener el motor nada más iniciarlo | El siguiente inicio no lo trata como un bloqueo | ⬜ |
+| 1.15 | Cambiar la hora de Windows durante la validación de un perfil | La validación termina con normalidad | ⬜ |
 | 1.8 | Bypass manual documentado | Existe procedimiento documentado para desbloquear apply-en-arranque si queda en estado bloqueado | ⬜ |
 
 ## 2. Fan Curve — Permanent Endpoints
@@ -33,6 +37,7 @@
 | 2.6 | Crear curva no monótona (ventilador baja al subir temp) | Curva se corrige automáticamente para ser monótona | ⬜ |
 | 2.7 | Guardar perfil con puntos extremos | Puntos extremos persisten con temperatura fija | ⬜ |
 | 2.8 | Versión portátil: minimizar la ventana con la curva activa y calentar la GPU | El ventilador sigue la curva mientras la ventana está minimizada | ⬜ |
+| 2.10 | Versión portátil: aplicar una curva V/F con la curva de ventilador activa | La GPU no queda marcada como averiada y el ventilador sigue la curva después | ⬜ |
 | 2.9 | Tarjeta con más de un controlador de ventilador, curva fija al 100 % | Todos los ventiladores suben, no solo el primero | ⬜ |
 
 ## 3. Curve Interaction — Keyboard Shortcuts

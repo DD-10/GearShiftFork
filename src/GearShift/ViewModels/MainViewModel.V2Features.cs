@@ -517,8 +517,6 @@ public sealed partial class MainViewModel
 
         // La CPU del sistema también alimenta el panel de Inicio y el diagnóstico de
         // cuello de botella; no debe depender de haber abierto la página de procesos.
-        // La carga de la GPU se renueva para la próxima muestra: fuera de su página nadie la lee.
-        if (_gpuControl.IsAvailable) _ = RefreshGpuAsync();
         var sampledCpu = _processService.SampleSystemCpuUsage();
         if (sampledCpu is { } cpuValue)
         {
@@ -527,12 +525,13 @@ public sealed partial class MainViewModel
         }
 
         var cpuPct = _systemCpuPercent;
-        var gpuLoad = GpuStatus.HasGpuLoadData ? (double?)GpuStatus.GpuLoadPercent : null;
 
         _ = Task.Run(() =>
         {
             try
             {
+                // Con batería no se consulta: leer la GPU NVIDIA de un portátil puede impedir que se apague.
+                var gpuLoad = System.IsLaptop && !GameSessionService.IsOnAcPower() ? null : ReadGpuLoad();
                 var memList = StandbyListService.GetMemoryListSnapshot();
                 var dpc = _latencyService.SampleDpc();
                 var bottleneck = TelemetryAndBenchmarkService.CaptureBottleneckSample(cpuPct, gpuLoad, dpc, memList);
@@ -551,6 +550,11 @@ public sealed partial class MainViewModel
             }
         });
     }
+
+    /// <summary>Carga actual de la GPU para el diagnóstico, o null si no hay un dato real.</summary>
+    private double? ReadGpuLoad() => _gpuControl.IsAvailable
+        ? _gpuControl.TryReadLoadPercent()
+        : GpuStatus.HasGpuLoadData ? GpuStatus.GpuLoadPercent : null;
 
     public async Task RunTimerMeasureAsync()
     {
@@ -876,10 +880,9 @@ public sealed partial class MainViewModel
         for (var i = 0; i < 8; i++)
         {
             var cpuPct = _systemCpuPercent;
-            if (_gpuControl.IsAvailable) await RefreshGpuAsync();
-            var gpuLoad = GpuStatus.HasGpuLoadData ? (double?)GpuStatus.GpuLoadPercent : null;
             var sample = await Task.Run(() =>
             {
+                var gpuLoad = ReadGpuLoad();
                 var dpc = _latencyService.SampleDpc();
                 var sb = StandbyListService.GetMemoryListSnapshot();
                 return TelemetryAndBenchmarkService.CaptureBottleneckSample(cpuPct, gpuLoad, dpc, sb);

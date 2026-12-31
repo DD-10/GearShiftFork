@@ -56,6 +56,7 @@ public sealed class EngineService : IDisposable
     private bool _gpuStartupSafeModeLogged;
     private GpuProfile? _gpuStartupProfile;
     private bool _gpuActiveProfileMarked;
+    private volatile bool _stopping;
     private bool _gpuLastFaulted;
     private readonly GpuProfileValidationStore _gpuProfileValidation;
     private bool _gpuFailureLogged;
@@ -369,6 +370,7 @@ public sealed class EngineService : IDisposable
 
     private void GpuTick()
     {
+        if (_stopping) return;
         if (Interlocked.Exchange(ref _gpuTicking, 1) == 1)
         {
             // Una llamada NVAPI que no vuelve es la señal de un controlador bloqueado o reiniciado.
@@ -460,6 +462,10 @@ public sealed class EngineService : IDisposable
                         _gpuStartupSkippedLogged = true;
                         EngineLog.Write("[GPU] Personalización de GPU omitida al iniciar el motor: opción desactivada.");
                     }
+                    // Nadie mantiene ya la curva: el ventilador no puede quedarse fijo en el último nivel.
+                    ReleaseLeftoverFan(settings);
+                    // El usuario puede aplicar y validar un perfil aunque el arranque esté apagado.
+                    _gpuProfileValidation.PromoteIfStable();
                     return;
                 }
             }
@@ -504,9 +510,11 @@ public sealed class EngineService : IDisposable
                 _vfCurveActive = false;
             }
 
+            GpuProfile? startupProfile = null;
+            var startupApplied = false;
             if (!_gpuStartupDone)
             {
-                if (!PrepareGpuStartup(settings)) return;
+                if (!PrepareGpuStartup(settings, out startupProfile)) return;
                 _gpuStartupDone = true;
                 _fanCurveToken = settings.GpuFanCurveToken;
 
@@ -533,11 +541,21 @@ public sealed class EngineService : IDisposable
 
                 // Si el usuario apagó la opción, no se reaplica nada: lo que siga activo lo
                 // escribió él mismo desde la interfaz.
-                if (settings.GpuApplyOnStartup) ApplyStartupGpu(settings);
+                if (settings.GpuApplyOnStartup)
+                {
+                    startupApplied = ApplyStartupGpu(settings, fromProfile: startupProfile is not null);
+                    // Con los relojes rechazados y sin curva V/F no hay nada que pueda bloquear el equipo.
+                    if (!startupApplied && !_vfCurveActive) ClearSafetyRecords();
+                }
             }
 
             MaintainFanCurve(settings);
             MaintainVfCurve(settings);
+            // Solo se valida un perfil que el controlador aceptó por completo.
+            if (startupProfile is not null && startupApplied
+                && (!settings.GpuFanCurveEnabled || _fanCurveActive))
+                StartProfileValidation(settings, startupProfile.Id,
+                    settings.GpuStartupGpuId ?? "", settings.GpuStartupDriverVersion ?? "");
             // Si la aplicación ya superó la ventana de estabilidad, la validación
             // pendiente se promueve; así el perfil queda listo para el siguiente arranque.
             _gpuProfileValidation.PromoteIfStable();
@@ -581,16 +599,33 @@ public sealed class EngineService : IDisposable
     }
 
     /// <summary>
+    /// Devuelve al automático un ventilador que GearShift dejó en manual. Si el motor se cerró a
+    /// la fuerza sin reiniciar Windows, seguiría fijo en el último nivel aunque la GPU se caliente.
+    /// </summary>
+    private void ReleaseLeftoverFan(AppSettings settings)
+    {
+        if (!settings.GpuFanManualActive || !_gpu.Initialize()) return;
+        if (_gpu.SelectedGpuIndex != settings.GpuSelectedIndex && !_gpu.SelectGpu(settings.GpuSelectedIndex)) return;
+
+        var auto = _gpu.SetFanAuto();
+        LogFanMessage(auto.Message);
+        if (!auto.Success) return; // se reintenta en el siguiente ciclo
+        settings.GpuFanManualActive = false;
+        try { _settings.Save(); } catch { }
+    }
+
+    /// <summary>
     /// Escribe el marcador de "aplicando en curso" antes de tocar la GPU y carga el perfil de
     /// arranque. La ventana de estabilidad (120 s) limpia el marcador; si el equipo se bloquea
     /// antes, persiste y el siguiente arranque no aplica nada. Devuelve false si no se debe aplicar.
     /// </summary>
-    private bool PrepareGpuStartup(AppSettings settings)
+    private bool PrepareGpuStartup(AppSettings settings, out GpuProfile? profile)
     {
+        profile = null;
         if (!settings.GpuApplyOnStartup) return true;
 
         var snap = _gpu.GetSnapshot();
-        var profile = _gpuStartupProfile;
+        profile = _gpuStartupProfile;
         _gpuStartupProfile = null;
 
         // Revalida si cambió la GPU o el controlador: el perfil de arranque no se aplica a
@@ -605,7 +640,15 @@ public sealed class EngineService : IDisposable
             return false;
         }
 
-        if (!_gpuStartupGuard.BeginApply(profile?.Id ?? LastAppliedProfileId, snap.Name, snap.DriverVersion))
+        // Solo relojes, voltaje y curva V/F pueden volver inestable el equipo; con el ventilador
+        // solo, un apagón no debe contar como incidencia ni bloquear el siguiente arranque.
+        var risky = (settings.GpuVfEnabled && settings.GpuVfApplied) || (profile is null
+            ? settings.GpuTuningApplied
+            : profile.CoreOffsetMhz != 0 || profile.MemoryOffsetMhz != 0 || profile.VoltageOffsetMv != 0);
+
+        // El motor se está cerrando: un marcador escrito ahora parecería un bloqueo.
+        if (_stopping) return false;
+        if (risky && !_gpuStartupGuard.BeginApply(profile?.Id ?? LastAppliedProfileId, snap.Name, snap.DriverVersion))
         {
             EngineLog.Write("[GPU] Arranque automático omitido: no se pudo escribir el marcador de seguridad. " + _gpuStartupGuard.LastError);
             SkipGpuStartup(settings);
@@ -618,12 +661,9 @@ public sealed class EngineService : IDisposable
             settings.GpuStartupGpuId = snap.Name;
             settings.GpuStartupDriverVersion = snap.DriverVersion;
             try { _settings.Save(); } catch { }
-            StartProfileValidation(settings, profile.Id, snap.Name, snap.DriverVersion);
         }
 
-        // Solo relojes, voltaje y curva V/F pueden volver inestable el equipo; con el ventilador
-        // solo, un apagón no debe contar como incidencia.
-        if (settings.GpuTuningApplied || settings.GpuVfApplied)
+        if (risky)
             _gpuActiveProfileMarked = _gpuStartupGuard.MarkProfileActive(
                 profile?.Id ?? LastAppliedProfileId, snap.Name, snap.DriverVersion);
         return true;
@@ -649,6 +689,12 @@ public sealed class EngineService : IDisposable
     /// </summary>
     public void MarkCleanStop()
     {
+        _stopping = true;
+        ClearSafetyRecords();
+    }
+
+    private void ClearSafetyRecords()
+    {
         if (_gpuActiveProfileMarked) _gpuStartupGuard.ClearActiveProfile();
         _gpuActiveProfileMarked = false;
         if (_gpuStartupGuard.StabilityWindowActive) _gpuStartupGuard.ClearMarker();
@@ -662,8 +708,13 @@ public sealed class EngineService : IDisposable
             profileId, gpuId, driverVersion, profile?.ComputeFingerprint() ?? "");
     }
 
-    private void ApplyStartupGpu(AppSettings settings)
+    /// <summary>
+    /// Reaplica la configuración guardada. Devuelve false si el controlador rechazó los relojes;
+    /// si los recortó, guarda los que quedaron activos.
+    /// </summary>
+    private bool ApplyStartupGpu(AppSettings settings, bool fromProfile)
     {
+        var clocksApplied = true;
         // Solo se devuelve el ventilador al automático si la sesión anterior lo dejó fijado
         // por GearShift y el motor no llegó a liberarlo. Sin esa marca no se toca: así no se
         // pisan curvas de otras herramientas ni el control automático del driver.
@@ -687,10 +738,31 @@ public sealed class EngineService : IDisposable
                 VoltageOffsetMv = settings.GpuAppliedVoltageOffsetMv
             });
             EngineLog.Write("[GPU] Arranque · relojes y voltaje: " + clocks.Message);
+            clocksApplied = clocks.Success;
+            if (clocks.Success)
+            {
+                var core = clocks.CoreOffsetAppliedMhz ?? settings.GpuAppliedCoreOffsetMhz;
+                var memory = clocks.MemoryOffsetAppliedMhz ?? settings.GpuAppliedMemoryOffsetMhz;
+                var voltage = clocks.VoltageOffsetAppliedMv ?? settings.GpuAppliedVoltageOffsetMv;
+                if ((core, memory, voltage) != (settings.GpuAppliedCoreOffsetMhz,
+                    settings.GpuAppliedMemoryOffsetMhz, settings.GpuAppliedVoltageOffsetMv))
+                {
+                    settings.GpuAppliedCoreOffsetMhz = core;
+                    settings.GpuAppliedMemoryOffsetMhz = memory;
+                    settings.GpuAppliedVoltageOffsetMv = voltage;
+                    try { _settings.Save(); } catch { }
+                }
+            }
+            else if (fromProfile)
+            {
+                // El perfil no llegó a la GPU: no puede constar como aplicado.
+                settings.GpuTuningApplied = false;
+                try { _settings.Save(); } catch { }
+            }
         }
 
         // Solo se reaplica lo que el usuario confirmó con «Aplicar cambios».
-        if (!settings.GpuVfEnabled || !settings.GpuVfApplied) return;
+        if (!settings.GpuVfEnabled || !settings.GpuVfApplied) return clocksApplied;
 
         // Los deltas son la instantánea confirmada de la curva.
         GpuControlResult? curve = null;
@@ -712,11 +784,12 @@ public sealed class EngineService : IDisposable
         if (curve is null)
         {
             EngineLog.Write("[GPU] Arranque · curva V/F: no hay datos suficientes para reaplicarla.");
-            return;
+            return clocksApplied;
         }
 
         _vfCurveActive = curve.Success;
         EngineLog.Write("[GPU] Arranque · curva V/F: " + curve.Message);
+        return clocksApplied;
     }
 
     private void MaintainFanCurve(AppSettings settings)
@@ -863,6 +936,8 @@ public sealed class EngineService : IDisposable
             }
             catch { }
         }
+        // Un ciclo que ya estaba en marcha pudo escribir el marcador después de la primera limpieza.
+        try { ClearSafetyRecords(); } catch { }
 
         var timer = _timer;
         _timer = null;

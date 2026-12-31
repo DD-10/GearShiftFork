@@ -544,7 +544,7 @@ public sealed class GameSessionService : IDisposable
         return result;
     }
 
-    private static bool IsOnAcPower()
+    internal static bool IsOnAcPower()
     {
         try
         {
