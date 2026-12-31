@@ -48,8 +48,9 @@ public static class PowerSettingsService
     internal static void SavePlanValues(string path, List<PlanValue> values)
     {
         if (values.Count == 0) { File.Delete(path); return; }
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(values));
+        // Es la única copia de los valores originales: un corte a mitad no puede vaciarla.
+        if (!DurableIo.WriteAllTextAtomic(path, JsonSerializer.Serialize(values), out var error))
+            throw new IOException(error);
     }
 
     /// <summary>Añade el valor del plan si aún no se conoce. Devuelve true si la entrada es nueva.</summary>

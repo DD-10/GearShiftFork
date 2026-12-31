@@ -106,9 +106,10 @@ public static class DefenderAndStorageService
     public static bool SetDefenderExclusion(string path, bool exclude, out string message)
     {
         // Solo se anota lo que GearShift añade: al deshacer no se retiran exclusiones del usuario.
+        var recorded = false;
         if (exclude && !GetCurrentDefenderExclusions().Contains(path))
         {
-            try { SaveAddedExclusions(LoadAddedExclusions().Append(path)); }
+            try { recorded = RecordExclusion(path); }
             catch (Exception ex)
             {
                 message = L.Tr("No se pudo anotar la exclusión para poder retirarla después; no se cambió nada: {0}", ex.Message);
@@ -116,7 +117,8 @@ public static class DefenderAndStorageService
             }
         }
 
-        var escaped = path.Replace("'", "''");
+        // PowerShell también cierra una cadena con las comillas tipográficas.
+        var escaped = Regex.Replace(path, "['\u2018\u2019\u201A\u201B]", "$0$0");
         var cmd = exclude
             ? $"Add-MpPreference -ExclusionPath '{escaped}'"
             : $"Remove-MpPreference -ExclusionPath '{escaped}'";
@@ -124,9 +126,43 @@ public static class DefenderAndStorageService
         message = res.ok
             ? (exclude ? L.Tr("Exclusión añadida en Defender: {0}", path) : L.Tr("Exclusión retirada de Defender: {0}", path))
             : (string.IsNullOrWhiteSpace(res.msg) ? L.Tr("No se pudo modificar Windows Defender.") : res.msg);
-        if (res.ok && !exclude)
-            try { SaveAddedExclusions(LoadAddedExclusions().Where(p => !p.Equals(path, StringComparison.OrdinalIgnoreCase))); } catch { }
+        // Se olvida lo retirado y lo que Defender rechazó: esa exclusión nunca existió.
+        if ((res.ok && !exclude) || (!res.ok && recorded && !MayBeExcluded(path)))
+            try { ForgetExclusion(path); } catch { }
         return res.ok;
+    }
+
+    /// <summary>
+    /// Una orden que falla por tiempo pudo aplicarse: ante la duda se conserva la anotación. Con
+    /// Defender desactivado no hay exclusiones que leer ni que retirar.
+    /// </summary>
+    private static bool MayBeExcluded(string path)
+    {
+        var res = ShellRunner.PowerShell("(Get-MpPreference -ErrorAction Stop).ExclusionPath");
+        return res.ok
+            ? res.stdout.Split('\n').Any(line => line.Trim().Equals(path, StringComparison.OrdinalIgnoreCase))
+            : IsDefenderRunning();
+    }
+
+    // Se pueden cambiar dos carpetas a la vez: leer y guardar la lista es una sola operación.
+    private static readonly object ExclusionsLock = new();
+
+    /// <summary>Devuelve true si la anotación es nueva.</summary>
+    private static bool RecordExclusion(string path)
+    {
+        lock (ExclusionsLock)
+        {
+            var list = LoadAddedExclusions();
+            if (list.Contains(path, StringComparer.OrdinalIgnoreCase)) return false;
+            SaveAddedExclusions(list.Append(path));
+            return true;
+        }
+    }
+
+    private static void ForgetExclusion(string path)
+    {
+        lock (ExclusionsLock)
+            SaveAddedExclusions(LoadAddedExclusions().Where(p => !p.Equals(path, StringComparison.OrdinalIgnoreCase)));
     }
 
     private static List<string> LoadAddedExclusions() => File.Exists(DefenderBackupFile)
@@ -137,8 +173,8 @@ public static class DefenderAndStorageService
     {
         var list = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (list.Count == 0) { File.Delete(DefenderBackupFile); return; }
-        Directory.CreateDirectory(AppDataPaths.SharedDirectory);
-        File.WriteAllText(DefenderBackupFile, JsonSerializer.Serialize(list));
+        if (!DurableIo.WriteAllTextAtomic(DefenderBackupFile, JsonSerializer.Serialize(list), out var error))
+            throw new IOException(error);
     }
 
     /// <summary>Hay cambios de esta página o del perfil global NVIDIA que se pueden deshacer.</summary>

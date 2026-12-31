@@ -31,10 +31,12 @@ public static class BackupImportService
         "usb-input-power-backup.json",
         "core-parking-backup.json",
         "mpo-backup.json",
+        "defender-exclusions.json",
         "state.json"
     };
 
     private const string StateFileName = "state.json";
+    private const string ExclusionsFileName = "defender-exclusions.json";
 
     /// <summary>
     /// Importa los respaldos reconocidos de <paramref name="sourceDirectory"/>.
@@ -64,7 +66,8 @@ public static class BackupImportService
 
                 var destination = Path.Combine(target, name);
                 var isState = string.Equals(name, StateFileName, StringComparison.OrdinalIgnoreCase);
-                if (!isState && File.Exists(destination))
+                var isExclusions = string.Equals(name, ExclusionsFileName, StringComparison.OrdinalIgnoreCase);
+                if (!isState && !isExclusions && File.Exists(destination))
                 {
                     existing++;
                     continue;
@@ -82,11 +85,11 @@ public static class BackupImportService
 
                 try
                 {
-                    if (isState)
+                    if (isState || isExclusions)
                     {
                         // state.json guarda los respaldos de Registro y el estado de los ajustes.
                         // Si ya existe se fusiona: nunca se pierde lo que ya había.
-                        switch (ImportState(bytes, destination))
+                        switch (isState ? ImportState(bytes, destination) : ImportExclusions(bytes, destination))
                         {
                             case StateImport.Imported: imported++; break;
                             case StateImport.Existing: existing++; break;
@@ -150,6 +153,29 @@ public static class BackupImportService
             JsonSerializer.Serialize(current, new JsonSerializerOptions { WriteIndented = true }));
         File.Move(temporary, destination, true);
         return StateImport.Imported;
+    }
+
+    /// <summary>
+    /// Suma las exclusiones de Defender a las ya anotadas. Se retirarán como administrador, así que
+    /// un archivo con algo que no sea una ruta completa se rechaza entero.
+    /// </summary>
+    private static StateImport ImportExclusions(byte[] incomingBytes, string destination)
+    {
+        try
+        {
+            var incoming = JsonSerializer.Deserialize<List<string?>>(incomingBytes);
+            if (incoming is not { Count: > 0 } || !incoming.All(p => p is not null && Path.IsPathFullyQualified(p)))
+                return StateImport.Failed;
+
+            var current = File.Exists(destination)
+                ? JsonSerializer.Deserialize<List<string?>>(File.ReadAllText(destination)) ?? new()
+                : new List<string?>();
+            var merged = current.Union(incoming, StringComparer.OrdinalIgnoreCase).ToList();
+            if (merged.Count == current.Count) return StateImport.Existing;
+            return DurableIo.WriteAllTextAtomic(destination, JsonSerializer.Serialize(merged), out _)
+                ? StateImport.Imported : StateImport.Failed;
+        }
+        catch (JsonException) { return StateImport.Failed; }
     }
 
     private static int Count(BackupService.StateData data)

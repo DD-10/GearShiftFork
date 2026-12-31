@@ -291,8 +291,9 @@ public static class NvApiDrsService
             return false;
         }
 
-        // Un límite bajo reduce los FPS a propósito. Solo se aceptan 0 (libre) o 30-1000.
-        if ((settings.FrameRateLimitFps is > 0 and < 30) || settings.FrameRateLimitFps > 1000)
+        // Un límite bajo reduce los FPS a propósito. Solo se aceptan 0 (libre) o 30-1000, salvo al
+        // restaurar: el usuario pudo tener uno más bajo antes de GearShift.
+        if (settings.FrameRateLimitFps > 1000 || (!writeAll && settings.FrameRateLimitFps is > 0 and < 30))
         {
             message = L.Tr("El límite de FPS debe ser 0 (libre) o estar entre 30 y 1000. No se aplicó ningún cambio.");
             return false;

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Threading.Tasks;
 using GearShift.Models;
 using GearShift.Services;
@@ -223,6 +224,7 @@ try
 
     RunHardeningStressTests(tempDir, sysInfo);
 
+    TestBackupFiles(tempDir);
     TestVisualEffectsMask();
 
     TestGpuVfGridAndVoltageLimit();
@@ -525,6 +527,65 @@ static byte[] BuildL3CacheEntry(long mask)
 static void Assert(bool condition, string label)
 {
     if (!condition) throw new InvalidOperationException("Falló la prueba: " + label);
+}
+
+static void TestBackupFiles(string tempDir)
+{
+    var dir = Path.Combine(tempDir, "respaldos");
+    Directory.CreateDirectory(dir);
+
+    // Un valor original por plan: añadir o quitar otro no toca los que ya había.
+    var plans = Path.Combine(dir, "plan.json");
+    Assert(PowerSettingsService.RememberPlanValue(plans, "plan-a", 10), "Primer plan anotado");
+    Assert(PowerSettingsService.RememberPlanValue(plans, "plan-b", 50), "Segundo plan anotado");
+    Assert(!PowerSettingsService.RememberPlanValue(plans, "PLAN-A", 100), "Un plan conocido conserva su valor original");
+    PowerSettingsService.ForgetPlanValue(plans, "plan-b");
+    Assert(PowerSettingsService.LoadPlanValues(plans) is [{ SchemeGuid: "plan-a", OriginalAcValue: 10 }], "Queda solo el plan A con su valor");
+
+    // Formatos de versiones anteriores: un solo plan, o Core Parking sin plan.
+    File.WriteAllText(plans, """{"SchemeGuid":"plan-c","OriginalAcValue":2}""");
+    Assert(PowerSettingsService.LoadPlanValues(plans) is [{ SchemeGuid: "plan-c", OriginalAcValue: 2 }], "Formato anterior con plan");
+    File.WriteAllText(plans, """{"PreviousAcPercent":25}""");
+    Assert(PowerSettingsService.LoadPlanValues(plans) is [{ SchemeGuid: "SCHEME_CURRENT", OriginalAcValue: 25 }], "Formato anterior sin plan");
+
+    // Un respaldo dañado no se pisa, y si no se puede guardar se avisa: sin respaldo no hay cambio.
+    File.WriteAllText(plans, "[{");
+    AssertThrows(() => PowerSettingsService.RememberPlanValue(plans, "plan-d", 1), "Un respaldo dañado detiene el cambio");
+    Assert(File.ReadAllText(plans) == "[{", "El respaldo dañado se conserva");
+    var blocked = Path.Combine(dir, "bloqueado.json");
+    Directory.CreateDirectory(blocked);
+    AssertThrows(() => PowerSettingsService.SavePlanValues(blocked, new() { new("plan-a", 1) }), "Un guardado fallido lanza");
+    Assert(!Directory.EnumerateFiles(dir, "*.tmp").Any(), "Un guardado fallido no deja temporales");
+
+    // Importar desde la portátil: las exclusiones de Defender se suman y solo se admiten rutas completas.
+    var source = Path.Combine(dir, "portatil");
+    var target = Path.Combine(dir, "instalada");
+    Directory.CreateDirectory(source);
+    Directory.CreateDirectory(target);
+    var games = Path.Combine(dir, "Juegos");
+    var steam = Path.Combine(dir, "Steam");
+    var incoming = Path.Combine(source, "defender-exclusions.json");
+    var stored = Path.Combine(target, "defender-exclusions.json");
+    File.WriteAllText(stored, JsonSerializer.Serialize(new[] { games }));
+    File.WriteAllText(incoming, JsonSerializer.Serialize(new[] { games.ToUpperInvariant(), steam }));
+    Assert(BackupImportService.ImportFrom(source, target) is { Imported: 1, Invalid: 0, Error: null }, "Exclusiones importadas");
+    Assert(JsonSerializer.Deserialize<string[]>(File.ReadAllText(stored))!.SequenceEqual(new[] { games, steam }), "Exclusiones sumadas sin repetir");
+    Assert(BackupImportService.ImportFrom(source, target) is { Imported: 0, Existing: 1 }, "Importar otra vez no cambia nada");
+    foreach (var invalid in new[] { """["relativa"]""", "[null]", """{"a":1}""", "[]" })
+    {
+        File.WriteAllText(incoming, invalid);
+        Assert(BackupImportService.ImportFrom(source, target) is { Imported: 0, Invalid: 1 }, "Lista de exclusiones no válida: " + invalid);
+    }
+    Assert(JsonSerializer.Deserialize<string[]>(File.ReadAllText(stored))!.Length == 2, "Una lista no válida no toca la guardada");
+
+    Console.WriteLine("OK_BACKUP_FILES: valores por plan, formatos anteriores, guardado fallido e importación de exclusiones");
+}
+
+static void AssertThrows(Action action, string label)
+{
+    try { action(); }
+    catch { return; }
+    Assert(false, label);
 }
 
 static void TestVisualEffectsMask()
