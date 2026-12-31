@@ -417,17 +417,20 @@ public sealed partial class MainViewModel
     {
         try
         {
-            var restore = StartGpuWrite(_gpuControl.SetFanAuto);
-            if (await Task.WhenAny(restore, Task.Delay(2500)) != restore)
+            var (completed, result) = await WaitWithTimeout(
+                StartGpuWrite(_gpuControl.SetFanAuto), GpuWriteTimeoutMs);
+            if (!completed)
             {
+                // Una escritura que no vuelve deja la telemetría en pausa: la avería se marca
+                // aunque el usuario ya haya cambiado de estado.
+                MarkGpuFault("El controlador no respondió al restaurar el ventilador.");
                 if (request != Volatile.Read(ref _fanAutoRequest)) return;
                 GpuResultText = "El controlador tardó demasiado; no se pudo confirmar el modo automático.";
                 AppendLog(L.Tr("[GPU] {0}", GpuResultText), LogLevel.Warning);
                 return;
             }
 
-            var result = await restore;
-            if (request != Volatile.Read(ref _fanAutoRequest)) return; // el usuario ya cambió de estado
+            if (result is null || request != Volatile.Read(ref _fanAutoRequest)) return; // el usuario ya cambió de estado
             if (result.Success && Settings.GpuFanManualActive)
             {
                 Settings.GpuFanManualActive = false;
@@ -844,7 +847,13 @@ public sealed partial class MainViewModel
             {
                 var (restored, auto) = await WaitWithTimeout(
                     StartGpuWrite(_gpuControl.SetFanAuto), GpuWriteTimeoutMs);
-                if (restored && auto is { Success: true })
+                if (!restored)
+                {
+                    MarkGpuFault("El controlador no respondió al restaurar el ventilador.");
+                    AppendLog(L.Tr("[GPU] {0}", _gpuControl.FaultMessage), LogLevel.Warning);
+                    return;
+                }
+                if (auto is { Success: true })
                 {
                     Settings.GpuFanManualActive = false;
                     _settingsService.ScheduleSave();
@@ -870,7 +879,8 @@ public sealed partial class MainViewModel
     /// <summary>Lee telemetría GPU en segundo plano sin bloquear la interfaz.</summary>
     public async Task RefreshGpuAsync()
     {
-        if (_gpuRefreshRunning || GpuWriteInProgress) return;
+        // Con el controlador averiado la lectura no espera: publica el estado «no disponible».
+        if (_gpuRefreshRunning || (GpuWriteInProgress && !_gpuControl.IsFaulted)) return;
         _gpuRefreshRunning = true;
         try
         {
@@ -898,7 +908,7 @@ public sealed partial class MainViewModel
     public async Task TickGpuAsync()
     {
         if (!_gpuControl.IsAvailable && !GpuStatus.IsAvailable) return;
-        if (GpuWriteInProgress) return;
+        if (GpuWriteInProgress && !_gpuControl.IsFaulted) return;
         await RefreshGpuAsync();
 
         // Con el motor activo, la curva la mantiene el proceso independiente aunque la UI
@@ -1019,12 +1029,13 @@ public sealed partial class MainViewModel
 
             var curve = BuildFanCurve();
             curve.Enabled = true;
-            var apply = Task.Run(() => _gpuControl.ApplyFanCurve(curve, temperature));
-            var (completed, result) = await WaitWithTimeout(apply, 2500);
+            // Puede esperar a otra escritura en curso (hasta 6 s): solo cuenta como avería pasado ese plazo.
+            var apply = StartGpuWrite(() => _gpuControl.ApplyFanCurve(curve, temperature));
+            var (completed, result) = await WaitWithTimeout(apply, GpuWriteTimeoutMs);
             if (!completed)
             {
                 MarkGpuFault("El controlador no respondió al aplicar la curva del ventilador.");
-                GpuResultText = "El controlador no respondió; se reintentará en el próximo ciclo.";
+                GpuResultText = _gpuControl.FaultMessage;
                 AppendLog(L.Tr("[GPU] {0}", GpuResultText), LogLevel.Warning);
                 releaseNow = false;
                 _ = apply.ContinueWith(_ => Volatile.Write(ref _fanApplyRunning, 0), TaskScheduler.Default);
