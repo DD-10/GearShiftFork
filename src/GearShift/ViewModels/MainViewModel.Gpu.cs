@@ -765,7 +765,7 @@ public sealed partial class MainViewModel
             if (!GpuApplyOnStartup)
                 return L.Tr("Desactivado: la personalización de GPU no se aplica al arrancar.");
             if (string.IsNullOrEmpty(Settings.GpuStartupProfileId))
-                return L.Tr("Sin perfil seleccionado: elige el perfil que se aplicará al arrancar.");
+                return L.Tr("Sin perfil seleccionado: al arrancar se usará la última configuración aplicada, si la hay.");
             return GpuProfiles.FirstOrDefault(p => p.Id == Settings.GpuStartupProfileId) is { } profile
                 && IsGpuProfileValidated(profile)
                 ? L.Tr("Listo: se aplicará el perfil \"{0}\" al arrancar.", profile.Name)

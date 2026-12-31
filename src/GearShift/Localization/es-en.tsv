@@ -1720,3 +1720,7 @@ Desactivado: el equipo se apagó o el motor se cerró antes de completar los 120
 Listo: se aplicará el perfil "{0}" al arrancar.	Ready: the profile "{0}" will be applied at startup.
 Pendiente: el perfil «{0}» no se aplicará al arrancar hasta que lo apliques y pasen 120 s sin incidencias.	Pending: the profile “{0}” will not be applied at startup until you apply it and 120 s pass without incidents.
 (desconocido)	(unknown)
+Modo seguro: GearShift no escribe en la GPU esta sesión.	Safe Mode: GearShift does not write to the GPU this session.
+Desactivado por inestabilidad del controlador (dos incidencias). Vuelve a validar el perfil.	Disabled because the driver was unstable (two incidents). Validate the profile again.
+Desactivado: la personalización de GPU no se aplica al arrancar.	Disabled: GPU customization is not applied at startup.
+Sin perfil seleccionado: al arrancar se usará la última configuración aplicada, si la hay.	No profile selected: the last applied configuration, if any, will be used at startup.
