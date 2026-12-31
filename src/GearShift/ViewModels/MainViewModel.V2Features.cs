@@ -347,7 +347,8 @@ public sealed partial class MainViewModel
     public void SyncResidentServicesLoop()
     {
         var shouldRunInUi = !EngineRunning && (Settings.RevLimiterEnabled || Settings.RamAutoEnabled
-            || Settings.GameEngineEnabled || Settings.GameMemoryGuardEnabled);
+            || Settings.GameEngineEnabled || Settings.GameMemoryGuardEnabled
+            || Settings.ProcessRules.Count > 0);
         lock (_residentLock)
         {
             if (!shouldRunInUi)
@@ -357,6 +358,8 @@ public sealed partial class MainViewModel
                 // El motor independiente toma el relevo de las sesiones de juego; si no hay
                 // motor, aquí se restauran afinidad, temporizador, plan y perfiles DRS.
                 try { _gameSessionService.EndAll(); } catch { }
+                // Sin motor ni bucle, nadie más reanudaría las apps que suspendió la guarda.
+                if (!EngineRunning) try { _gameMemoryGuard.RestoreAll(); } catch { }
                 return;
             }
             if (_residentTask is not null && !_residentTask.IsCompleted)
@@ -473,6 +476,10 @@ public sealed partial class MainViewModel
                         }
                     }
                 }
+
+                // Sin motor, las reglas guardadas se aplican mientras la ventana siga abierta.
+                if (Settings.ProcessRules.Count > 0)
+                    try { _processRules.Apply(Settings, _processService, message => AppendLog(message)); } catch { }
 
                 if (Settings.RevLimiterEnabled)
                 {
@@ -925,6 +932,7 @@ public sealed partial class MainViewModel
         }
         Settings.ProcessRules = ProcessRules.ToList();
         SaveSettings(silent: true);
+        SyncResidentServicesLoop();
         OnPropertyChanged(nameof(HasProcessRules));
         StatusText = ok
             ? L.Tr("Topología «{0}» aplicada y guardada para {1}.", preset, row.Name)
