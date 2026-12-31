@@ -322,6 +322,30 @@ try
             throw new InvalidOperationException("Falló: un bloqueo debe poder retirarse sin esperar a que caduque.");
     }
 
+    // Los valores que fallaron se olvidan una sola vez: los que el usuario aplique después se conservan.
+    var forgottenDir = Path.Combine(root, "gpu-values-forgotten");
+    Directory.CreateDirectory(forgottenDir);
+    var boot = "a";
+    using (var engine = new GpuStartupGuard(forgottenDir, isSafeMode: () => false, sessionToken: () => boot))
+    {
+        engine.BeginApply("perfil-1", "GPU 1", "531.79");
+        engine.MarkStartupBlocked();
+        if (!engine.TryReadMarker(out var marker) || marker is not { Blocked: true, ValuesForgotten: false })
+            throw new InvalidOperationException("Falló: bloquear el arranque no olvida los valores.");
+        engine.MarkStartupBlocked(valuesForgotten: true);
+        engine.MarkStartupBlocked();
+        if (!engine.TryReadMarker(out marker) || marker is not { ValuesForgotten: true })
+            throw new InvalidOperationException("Falló: los valores olvidados deben constar en el marcador.");
+
+        // La ventana cuenta un apagón al abrirse, pero no toca el registro del arranque en curso.
+        engine.MarkProfileActive("perfil-1", "GPU 1", "531.79");
+        if (engine.HasUncountedShutdown || !engine.TryReadActiveProfile(out _))
+            throw new InvalidOperationException("Falló: el perfil activo de este arranque no es un apagón.");
+        boot = "b";
+        if (!engine.HasUncountedShutdown || !engine.RecordUnexpectedShutdown() || engine.HasUncountedShutdown)
+            throw new InvalidOperationException("Falló: un apagón debe contarse una sola vez.");
+    }
+
     // La interfaz borra las incidencias mientras el motor sigue en marcha: no debe volver a apagar el arranque.
     var sharedDir = Path.Combine(root, "gpu-shared-incidents");
     Directory.CreateDirectory(sharedDir);

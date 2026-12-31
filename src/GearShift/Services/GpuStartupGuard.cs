@@ -270,9 +270,13 @@ public sealed class GpuStartupGuard : IDisposable
     }
 
     /// <summary>El motor no aplicó nada por este marcador: la interfaz (otro proceso) debe avisarlo.</summary>
-    public void MarkStartupBlocked()
+    public void MarkStartupBlocked(bool valuesForgotten = false)
     {
-        lock (_sync) UpdateMarkerCore(marker => marker.Blocked = true);
+        lock (_sync) UpdateMarkerCore(marker =>
+        {
+            marker.Blocked = true;
+            marker.ValuesForgotten |= valuesForgotten;
+        });
     }
 
     private void UpdateMarkerCore(Action<StartupMarker> change)
@@ -392,6 +396,10 @@ public sealed class GpuStartupGuard : IDisposable
             else _lastError = "";
         }
     }
+
+    /// <summary>Queda un perfil activo de otro arranque de Windows: un apagón aún sin contar.</summary>
+    public bool HasUncountedShutdown => TryReadActiveProfile(out var active)
+        && !string.Equals(active!.SessionToken, _sessionToken(), StringComparison.Ordinal);
 
     /// <summary>
     /// Se llama al iniciar el motor. Si queda un perfil activo de otro arranque de Windows, el
@@ -538,6 +546,9 @@ public sealed class StartupMarker
 
     /// <summary>El motor encontró este marcador al iniciar y no aplicó nada.</summary>
     public bool Blocked { get; set; }
+
+    /// <summary>Lo que falló ya no consta como «lo último aplicado».</summary>
+    public bool ValuesForgotten { get; set; }
 }
 
 /// <summary>Perfil activo registrado para detectar cierres o apagados inesperados.</summary>

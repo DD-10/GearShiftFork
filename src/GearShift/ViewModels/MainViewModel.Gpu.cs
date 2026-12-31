@@ -681,12 +681,19 @@ public sealed partial class MainViewModel
     /// </summary>
     private void ForgetCrashedGpuSettings()
     {
-        if (!_gpuStartupGuard.TryReadMarker(out var marker)
-            || marker is not { OrderlyShutdown: false, Blocked: false }
-            || !_gpuStartupGuard.IsFromAnotherBoot(marker)) return;
+        // El apagón se cuenta ya: cuando arranque el motor, la GPU puede tener otros valores.
+        var unstable = _gpuStartupGuard.HasUncountedShutdown && _gpuStartupGuard.RecordUnexpectedShutdown()
+            && _gpuStartupGuard.StartupDisabledByIncidents;
+        if (unstable && Settings.GpuStartupProfileId is { } id)
+            _gpuStartupValidation.Revoke(id, DateTimeOffset.UtcNow);
+
+        var blocked = _gpuStartupGuard.TryReadMarker(out var marker)
+            && marker is { OrderlyShutdown: false, ValuesForgotten: false }
+            && _gpuStartupGuard.IsFromAnotherBoot(marker);
+        if (!unstable && !blocked) return;
         Settings.GpuTuningApplied = false;
         Settings.GpuVfApplied = false;
-        _gpuStartupGuard.MarkStartupBlocked();
+        if (blocked) _gpuStartupGuard.MarkStartupBlocked(valuesForgotten: true);
         _settingsService.ScheduleSave();
     }
 

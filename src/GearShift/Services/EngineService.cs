@@ -419,7 +419,11 @@ public sealed class EngineService : IDisposable
                     EngineLog.Write("[GPU] Incidencia: el equipo se reinició de forma inesperada con un perfil de GPU activo.");
                     // Con la segunda se apaga el arranque: esos relojes no pueden volver como «lo último aplicado».
                     if (LoadStartupProfile && _gpuStartupGuard.StartupDisabledByIncidents)
+                    {
                         settings.GpuTuningApplied = settings.GpuVfApplied = false;
+                        try { _settings.Save(); } catch { }
+                    }
+                    RevokeUnstableProfile();
                 }
                 // Al iniciar sesión, una validación a medias es de antes de apagar. El inicio rápido
                 // conserva el identificador de arranque y el tiempo transcurrido la daría por buena.
@@ -443,8 +447,12 @@ public sealed class EngineService : IDisposable
                         // Lo que bloqueó el equipo no puede volver como «lo último aplicado». Al iniciar
                         // sesión tras otro arranque la GPU ya tiene sus valores de fábrica; los
                         // deslizadores y el perfil se conservan para editarlos.
-                        if (LoadStartupProfile && (marker is null || _gpuStartupGuard.IsFromAnotherBoot(marker)))
+                        if (LoadStartupProfile && (marker is null
+                            || (!marker.ValuesForgotten && _gpuStartupGuard.IsFromAnotherBoot(marker))))
+                        {
                             settings.GpuTuningApplied = settings.GpuVfApplied = false;
+                            _gpuStartupGuard.MarkStartupBlocked(valuesForgotten: true);
+                        }
                     }
                     DisableGpuStartup(settings, "la aplicación previa del perfil \"" +
                         (marker?.ProfileId ?? "(desconocido)") + "\" no completó la ventana de estabilidad (120 s).");
@@ -458,8 +466,7 @@ public sealed class EngineService : IDisposable
 
             if (_gpuStartupGuard.StartupDisabledByIncidents && settings.GpuApplyOnStartup)
             {
-                if (settings.GpuStartupProfileId is { } unstableId)
-                    _gpuProfileValidation.Revoke(unstableId, DateTimeOffset.UtcNow);
+                RevokeUnstableProfile();
                 DisableGpuStartup(settings, "dos incidencias con un perfil activo.");
             }
 
@@ -594,7 +601,15 @@ public sealed class EngineService : IDisposable
     {
         _gpuStartupGuard.RecordIncident();
         _gpuProfileValidation.CancelPending();
+        RevokeUnstableProfile();
         EngineLog.Write("[GPU] Incidencia de controlador detectada: " + message);
+    }
+
+    /// <summary>Con dos incidencias, el perfil de arranque debe volver a validarse.</summary>
+    private void RevokeUnstableProfile()
+    {
+        if (_gpuStartupGuard.StartupDisabledByIncidents && _settings.Current.GpuStartupProfileId is { } id)
+            _gpuProfileValidation.Revoke(id, DateTimeOffset.UtcNow);
     }
 
     /// <summary>Apaga «aplicar al arranque» y, si aún no se aplicó nada, deja la GPU de fábrica.</summary>
