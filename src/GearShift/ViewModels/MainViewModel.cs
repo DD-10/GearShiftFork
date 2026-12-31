@@ -569,11 +569,15 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
                 if (!startupOk) complete = false;
             }
 
-            var (systemRestored, systemFailed) = await Task.Run(() =>
+            var (systemRestored, systemFailed, exclusionsLeft) = await Task.Run(() =>
                 DefenderAndStorageService.RestoreAllStored(message => AppendLog(message)));
             if (systemRestored > 0 || systemFailed > 0)
                 lines.Add(L.Tr("MPO, Core Parking, Defender y NVIDIA: {0} restaurados, {1} con error.", systemRestored, systemFailed));
-            if (systemFailed > 0) complete = false;
+            if (exclusionsLeft.Count > 0)
+                lines.Add(L.Tr("Exclusiones de Defender: {0} sin retirar porque Defender está desactivado. Quedan anotadas para retirarlas cuando vuelva a estar activo.", exclusionsLeft.Count));
+            if (systemFailed > 0 || exclusionsLeft.Count > 0) complete = false;
+            // La página NVIDIA conserva lo último leído: sin esto, «Aplicar» volvería a escribirlo.
+            if (NvDrsSettings.Available) NvDrsSettings = await Task.Run(NvApiDrsService.ReadGlobalSettings);
 
             var (irqRestored, irqFailed) = await Task.Run(() =>
                 _latencyService.RestoreAllStored(message => AppendLog(message)));

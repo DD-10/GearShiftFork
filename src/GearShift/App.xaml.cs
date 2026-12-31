@@ -116,7 +116,14 @@ public partial class App : Application
         // Detecta el modo de entrega (portátil / instalado) antes de cualquier servicio
         // que dependa de la ubicación de la configuración o del motor residente.
         AppMode.Initialize(e.Args);
-        AppDataPaths.SecureSharedDirectory();
+        if (!AppDataPaths.SecureSharedDirectory())
+        {
+            if (!e.Args.Contains("--engine", StringComparer.OrdinalIgnoreCase))
+                MessageBox.Show(LocalizationService.Tr("La carpeta de datos {0} no es de confianza (es un enlace o tiene permisos ajenos) y no se pudo reemplazar. GearShift no la usará por seguridad: elimínala y vuelve a abrir la aplicación.",
+                    AppDataPaths.SharedDirectory), "GearShift", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(8);
+            return;
+        }
 
         // Diagnóstico opcional: registra los errores de enlace de WPF en un archivo.
         var diagnosticDirectory = Environment.GetEnvironmentVariable("GEARSHIFT_UI_DIAG_DIR");
@@ -588,7 +595,7 @@ public partial class App : Application
 
         // MPO, Core Parking, exclusiones de Defender y perfil global NVIDIA: el instalador borra
         // después la carpeta de respaldos, así que un fallo aquí debe detener la desinstalación.
-        var (systemRestored, systemFailed) = DefenderAndStorageService.RestoreAllStored(EngineLog.Write);
+        var (systemRestored, systemFailed, exclusionsLeft) = DefenderAndStorageService.RestoreAllStored(EngineLog.Write);
         if (systemRestored > 0 || systemFailed > 0)
             EngineLog.Write($"[UNINSTALL] MPO/Core Parking/Defender/NVIDIA: {systemRestored} restaurados, {systemFailed} con error.");
 
@@ -614,6 +621,13 @@ public partial class App : Application
         {
             EngineLog.Write("[UNINSTALL] Full Remove incompleto; se conservan los datos de recuperación.");
             return 6;
+        }
+        if (exclusionsLeft.Count > 0)
+        {
+            // El registro se borra con la carpeta: es la última ocasión de avisar.
+            LocalizationService.SetLanguageCode(settings.Current.Language);
+            MessageBox.Show(LocalizationService.Tr("Windows Defender está desactivado y GearShift no pudo retirar estas exclusiones:\n\n{0}\n\nLa desinstalación continúa. Si vuelves a usar Defender, quítalas desde Seguridad de Windows.",
+                string.Join("\n", exclusionsLeft)), "GearShift", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         EngineLog.Write("[UNINSTALL] Full Remove preparado correctamente.");
         return 0;

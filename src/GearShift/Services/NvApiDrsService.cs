@@ -85,6 +85,7 @@ public static class NvApiDrsService
     private const int OffAppFlags = 16392;
     private const int OffAppCommandLine = 16396;
     private const int NvapiIncompatibleStructVersion = -9;
+    private const int NvapiDeviceNotFound = -6;
     private const int NvapiSettingNotFound = -160;
     private const int NvapiProfileNotFound = -163;
 
@@ -137,6 +138,7 @@ public static class NvApiDrsService
     private static IntPtr _lib;
     private static QueryInterfaceFn? _query;
     private static bool _probed;
+    private static int _initStatus;
 
     private static bool EnsureReady()
     {
@@ -153,7 +155,8 @@ public static class NvApiDrsService
         var initPtr = _query(IdInitialize);
         if (initPtr == IntPtr.Zero) return false;
         var init = Marshal.GetDelegateForFunctionPointer<InitFn>(initPtr);
-        return init() == 0;
+        _initStatus = init();
+        return _initStatus == 0;
     }
 
     private static T? Resolve<T>(uint id) where T : Delegate
@@ -231,14 +234,16 @@ public static class NvApiDrsService
         }
     }
 
-    /// <summary>Hay valores previos del perfil global y un controlador NVIDIA donde devolverlos.</summary>
+    /// <summary>
+    /// Hay valores previos del perfil global y una GPU NVIDIA donde devolverlos. Una DLL que quedó
+    /// de un controlador anterior no cuenta: sin GPU no hay perfil que restaurar.
+    /// </summary>
     public static bool HasPreviousBackup
     {
         get
         {
             if (!File.Exists(BackupPath)) return false;
-            EnsureReady();
-            return _query is not null;
+            return EnsureReady() || (_query is not null && _initStatus != NvapiDeviceNotFound);
         }
     }
 

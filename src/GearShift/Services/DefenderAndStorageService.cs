@@ -148,11 +148,15 @@ public static class DefenderAndStorageService
     /// <summary>
     /// Deshace MPO, Core Parking, las exclusiones añadidas a Defender y el perfil global NVIDIA.
     /// Los usan «Deshacer todo» y la desinstalación completa; un fallo conserva su respaldo.
+    /// Con otro antivirus activo Defender no admite cambios: esas exclusiones no son un fallo que
+    /// se arregle reintentando y se devuelven aparte para avisar al usuario.
     /// </summary>
-    public static (int Restored, int Failed) RestoreAllStored(Action<string>? log = null)
+    public static (int Restored, int Failed, List<string> ExclusionsLeft) RestoreAllStored(Action<string>? log = null)
     {
         var restored = 0;
         var failed = 0;
+        var exclusionsLeft = new List<string>();
+        bool? defenderRunning = null;
         void Count(bool ok, string message)
         {
             if (ok) restored++; else failed++;
@@ -164,10 +168,23 @@ public static class DefenderAndStorageService
         if (NvApiDrsService.HasPreviousBackup) Count(NvApiDrsService.RestorePreviousBackup(out var nvidia), nvidia);
         try
         {
-            foreach (var path in LoadAddedExclusions()) Count(SetDefenderExclusion(path, false, out var defender), defender);
+            foreach (var path in LoadAddedExclusions())
+            {
+                var removed = SetDefenderExclusion(path, false, out var defender);
+                if (removed || (defenderRunning ??= IsDefenderRunning())) { Count(removed, defender); continue; }
+                exclusionsLeft.Add(path);
+                log?.Invoke("[SISTEMA] Defender está desactivado; la exclusión no se pudo retirar: " + path);
+            }
         }
         catch (Exception ex) { Count(false, ex.Message); }
-        return (restored, failed);
+        return (restored, failed, exclusionsLeft);
+    }
+
+    /// <summary>true también si no se pudo comprobar: ante la duda, el fallo cuenta como fallo.</summary>
+    private static bool IsDefenderRunning()
+    {
+        var res = ShellRunner.PowerShell("(Get-Service WinDefend -ErrorAction SilentlyContinue).Status -eq 'Running'");
+        return !res.ok || !res.stdout.Contains("False", StringComparison.OrdinalIgnoreCase);
     }
 
     public static StorageAndDisplayStatus GetStatus()
