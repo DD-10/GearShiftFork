@@ -116,6 +116,7 @@ public partial class App : Application
         // Detecta el modo de entrega (portátil / instalado) antes de cualquier servicio
         // que dependa de la ubicación de la configuración o del motor residente.
         AppMode.Initialize(e.Args);
+        AppDataPaths.SecureSharedDirectory();
 
         // Diagnóstico opcional: registra los errores de enlace de WPF en un archivo.
         var diagnosticDirectory = Environment.GetEnvironmentVariable("GEARSHIFT_UI_DIAG_DIR");
@@ -585,6 +586,12 @@ public partial class App : Application
             }
         }
 
+        // MPO, Core Parking, exclusiones de Defender y perfil global NVIDIA: el instalador borra
+        // después la carpeta de respaldos, así que un fallo aquí debe detener la desinstalación.
+        var (systemRestored, systemFailed) = DefenderAndStorageService.RestoreAllStored(EngineLog.Write);
+        if (systemRestored > 0 || systemFailed > 0)
+            EngineLog.Write($"[UNINSTALL] MPO/Core Parking/Defender/NVIDIA: {systemRestored} restaurados, {systemFailed} con error.");
+
         // Los programas de inicio desactivados desde GearShift también vuelven a su estado original.
         var startupRestored = true;
         try
@@ -603,7 +610,7 @@ public partial class App : Application
             startupRestored = false;
         }
 
-        if (summary.Failed > 0 || irqFailed > 0 || !gpuRestored || !locationRestored || !startupRestored)
+        if (summary.Failed > 0 || irqFailed > 0 || systemFailed > 0 || !gpuRestored || !locationRestored || !startupRestored)
         {
             EngineLog.Write("[UNINSTALL] Full Remove incompleto; se conservan los datos de recuperación.");
             return 6;
