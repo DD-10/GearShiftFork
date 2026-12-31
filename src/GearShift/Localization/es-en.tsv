@@ -1706,3 +1706,5 @@ Se aplicarán {0} ajustes del nivel «{1}».\n\nCada cambio reversible guarda un
 El motor de GearShift se iniciará en segundo plano al terminar.	The GearShift engine will start in the background when it finishes.
 Configuración guiada aplicada: {0} ajustes y {1} limpiezas.	Guided setup applied: {0} tweaks and {1} cleanups.
 Configuración completada: {0} cambios aplicados y {1} no pudieron aplicarse. Revisa el registro para más detalles.	Setup completed: {0} changes applied and {1} could not be applied. Check the log for details.
+El perfil «{0}» no se aplicó por completo: {1}	The profile “{0}” was not fully applied: {1}
+La curva V/F se restauró, pero la memoria sigue con su desplazamiento: {0}	The V/F curve was restored, but the memory still has its offset: {0}

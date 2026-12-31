@@ -139,7 +139,9 @@ public partial class App : Application
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             _engineMode = true;
-            StartEngineMode();
+            // Apagar o reiniciar Windows es un cierre ordenado, aunque el proceso termine enseguida.
+            SessionEnding += (_, _) => { try { _engine?.MarkCleanStop(); } catch { } };
+            StartEngineMode(!e.Args.Contains(EngineLauncher.StartedFromUiArgument, StringComparer.OrdinalIgnoreCase));
             return;
         }
 
@@ -453,12 +455,15 @@ public partial class App : Application
     /// Modo motor: sin ventana, sin icono de bandeja y sin interacción. Permanece vivo
     /// hasta que la UI envía la señal de parada o el usuario cierra sesión.
     /// </summary>
-    private void StartEngineMode()
+    private void StartEngineMode(bool loadStartupProfile)
     {
         try
         {
             var settings = new SettingsService();
-            _engine = new EngineService(settings, new MemoryService(), new CleanerService(), new ProcessManagerService());
+            _engine = new EngineService(settings, new MemoryService(), new CleanerService(), new ProcessManagerService())
+            {
+                LoadStartupProfile = loadStartupProfile
+            };
             if (!_engine.Start())
             {
                 EngineLog.Write("No se pudo iniciar el motor: otra instancia ya controla el semáforo.");

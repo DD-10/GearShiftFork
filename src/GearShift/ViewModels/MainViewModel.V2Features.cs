@@ -510,6 +510,8 @@ public sealed partial class MainViewModel
 
         // La CPU del sistema también alimenta el panel de Inicio y el diagnóstico de
         // cuello de botella; no debe depender de haber abierto la página de procesos.
+        // La carga de la GPU se renueva para la próxima muestra: fuera de su página nadie la lee.
+        if (_gpuControl.IsAvailable) _ = RefreshGpuAsync();
         var sampledCpu = _processService.SampleSystemCpuUsage();
         if (sampledCpu is { } cpuValue)
         {
@@ -518,7 +520,7 @@ public sealed partial class MainViewModel
         }
 
         var cpuPct = _systemCpuPercent;
-        var gpuLoad = GpuStatus.IsAvailable ? (double?)GpuStatus.GpuLoadPercent : null;
+        var gpuLoad = GpuStatus.HasGpuLoadData ? (double?)GpuStatus.GpuLoadPercent : null;
 
         _ = Task.Run(() =>
         {
@@ -867,7 +869,8 @@ public sealed partial class MainViewModel
         for (var i = 0; i < 8; i++)
         {
             var cpuPct = _systemCpuPercent;
-            var gpuLoad = GpuStatus.IsAvailable ? (double?)GpuStatus.GpuLoadPercent : null;
+            if (_gpuControl.IsAvailable) await RefreshGpuAsync();
+            var gpuLoad = GpuStatus.HasGpuLoadData ? (double?)GpuStatus.GpuLoadPercent : null;
             var sample = await Task.Run(() =>
             {
                 var dpc = _latencyService.SampleDpc();

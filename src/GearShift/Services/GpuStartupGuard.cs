@@ -181,7 +181,8 @@ public sealed class GpuStartupGuard : IDisposable
             }
             _lastError = "";
             ClearBlockedFieldsCore();
-            ResetIncidentsCore();
+            // Las incidencias no se reinician aquí: un perfil puede superar la ventana y bloquear
+            // el equipo minutos después. Solo el usuario las borra al volver a habilitar el arranque.
             return true;
         }
     }
@@ -207,7 +208,7 @@ public sealed class GpuStartupGuard : IDisposable
         if (changed) StateChanged?.Invoke();
     }
 
-    /// <summary>Completa la ventana de estabilidad y limpia marcador e incidencias.</summary>
+    /// <summary>Completa la ventana de estabilidad y limpia el marcador.</summary>
     public void CompleteStabilityWindow()
     {
         if (CompleteWindowCore(fromTimer: false)) StateChanged?.Invoke();
@@ -316,6 +317,19 @@ public sealed class GpuStartupGuard : IDisposable
         }
     }
 
+    /// <summary>
+    /// Se llama al iniciar el motor. Si queda un perfil activo de otro arranque de Windows, el
+    /// equipo se reinició sin un cierre ordenado: cuenta como incidencia y devuelve true.
+    /// </summary>
+    public bool RecordUnexpectedShutdown()
+    {
+        if (!TryReadActiveProfile(out var active) || active is null) return false;
+        ClearActiveProfile();
+        if (string.Equals(active.SessionToken, _sessionToken(), StringComparison.Ordinal)) return false;
+        RecordIncident();
+        return true;
+    }
+
     private void RefreshMarkerFieldsCore(out bool exists)
         => RefreshMarkerFieldsCore(out exists, out _);
 
@@ -398,7 +412,7 @@ public sealed class GpuStartupGuard : IDisposable
     }
 
     /// <summary>Identificador estable del arranque actual de Windows (hora de arranque).</summary>
-    private static string DefaultSessionToken()
+    internal static string DefaultSessionToken()
     {
         try
         {
@@ -451,7 +465,7 @@ public sealed class ActiveProfileInfo
 /// <summary>Escritura atómica con volcado explícito a disco para el estado crítico de GPU.</summary>
 internal static class DurableIo
 {
-    public static bool WriteAllTextAtomic(string path, string content, out string error)
+    public static bool WriteAllTextAtomic(string path, string content, out string error, string? backupPath = null)
     {
         error = "";
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -466,7 +480,10 @@ internal static class DurableIo
                 stream.Write(bytes, 0, bytes.Length);
                 stream.Flush(flushToDisk: true);
             }
-            File.Move(temp, path, overwrite: true);
+            if (backupPath is not null && File.Exists(path))
+                File.Replace(temp, path, backupPath, ignoreMetadataErrors: true);
+            else
+                File.Move(temp, path, overwrite: true);
             return true;
         }
         catch (Exception ex)
