@@ -30,6 +30,7 @@
 | 1.20 | Con el motor detenido, aplicar un perfil y esperar más de 120 s en la página GPU | El perfil pasa a validado | ⬜ |
 | 1.21 | Con dos incidencias registradas y el motor en marcha, volver a activar la opción | Sigue activada; el motor no la apaga otra vez | ⬜ |
 | 1.22 | Tras un bloqueo, aplicar a mano relojes más bajos, reiniciar y volver a activar la opción | Se aplican los relojes nuevos | ⬜ |
+| 1.23 | Con el motor detenido, aplicar un perfil y, antes de 120 s, suspender el equipo o apagarlo con inicio rápido | El tiempo suspendido o apagado no lo valida | ⬜ |
 | 1.8 | Bypass manual documentado | Existe procedimiento documentado para desbloquear apply-en-arranque si queda en estado bloqueado | ⬜ |
 
 ## 2. Fan Curve — Permanent Endpoints

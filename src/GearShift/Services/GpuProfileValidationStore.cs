@@ -16,16 +16,19 @@ public sealed class GpuProfileValidationStore
     private readonly string _pendingPath;
     private readonly string _validatedPath;
     private readonly Func<DateTimeOffset> _now;
+    private readonly Func<long> _awakeMs;
     private readonly TimeSpan _window;
     private readonly Func<string> _sessionToken;
     private readonly object _sync = new();
 
     public GpuProfileValidationStore(string directory, Func<DateTimeOffset>? now = null,
-        TimeSpan? stabilityWindow = null, Func<string>? sessionToken = null)
+        TimeSpan? stabilityWindow = null, Func<string>? sessionToken = null, Func<long>? awakeMs = null)
     {
         _pendingPath = Path.Combine(directory, "gpu-profile-validation-pending.json");
         _validatedPath = Path.Combine(directory, "gpu-profile-validation.json");
         _now = now ?? (() => DateTimeOffset.UtcNow);
+        // No avanza en suspensión ni al cambiar la hora de Windows (desde .NET 11).
+        _awakeMs = awakeMs ?? (() => Environment.TickCount64);
         _window = stabilityWindow ?? TimeSpan.FromSeconds(DefaultWindowSeconds);
         _sessionToken = sessionToken ?? GpuStartupGuard.DefaultSessionToken;
     }
@@ -48,6 +51,7 @@ public sealed class GpuProfileValidationStore
                 DriverVersion = driverVersion,
                 Fingerprint = fingerprint,
                 TimestampUtc = _now(),
+                AwakeMs = _awakeMs(),
                 SessionToken = _sessionToken()
             };
             return DurableIo.WriteAllTextAtomic(_pendingPath,
@@ -68,7 +72,7 @@ public sealed class GpuProfileValidationStore
                 DurableIo.DeleteIfExists(_pendingPath, out _);
                 return false;
             }
-            if (_now() - pending.TimestampUtc < _window) return false;
+            if (pending.AwakeMs is not { } since || _awakeMs() - since < _window.TotalMilliseconds) return false;
 
             // Una validación por perfil: probar otro no invalida el que se aplica al arrancar.
             var validated = ReadValidated();
@@ -174,6 +178,7 @@ public sealed class GpuProfileValidationStore
         public string DriverVersion { get; set; } = "";
         public string Fingerprint { get; set; } = "";
         public DateTimeOffset TimestampUtc { get; set; }
+        public long? AwakeMs { get; set; }
         public string SessionToken { get; set; } = "";
     }
 }

@@ -383,8 +383,9 @@ try
     var validationDir = Path.Combine(root, "gpu-validation");
     Directory.CreateDirectory(validationDir);
     var validationNow = DateTimeOffset.UtcNow;
+    long Awake() => validationNow.ToUnixTimeMilliseconds();
     var validation = new GpuProfileValidationStore(validationDir,
-        now: () => validationNow, stabilityWindow: TimeSpan.FromSeconds(120));
+        now: () => validationNow, stabilityWindow: TimeSpan.FromSeconds(120), awakeMs: Awake);
     if (validation.IsValidated("perfil-1", "GPU 1", "531.79"))
         throw new InvalidOperationException("Falló: sin aplicar no puede estar validado.");
     if (!validation.StartValidation("perfil-1", "GPU 1", "531.79"))
@@ -404,7 +405,7 @@ try
         throw new InvalidOperationException("Falló: la validación debe atarse a perfil, GPU y controlador.");
 
     var validationReloaded = new GpuProfileValidationStore(validationDir,
-        now: () => validationNow, stabilityWindow: TimeSpan.FromSeconds(120));
+        now: () => validationNow, stabilityWindow: TimeSpan.FromSeconds(120), awakeMs: Awake);
     if (!validationReloaded.IsValidated("perfil-1", "GPU 1", "531.79"))
         throw new InvalidOperationException("Falló: la validación debe persistir entre sesiones.");
 
@@ -418,7 +419,7 @@ try
     // Una validación pendiente de otro arranque no se promueve: el equipo se reinició antes.
     var session = "arranque-1";
     var crashed = new GpuProfileValidationStore(validationDir, now: () => validationNow,
-        stabilityWindow: TimeSpan.FromSeconds(120), sessionToken: () => session);
+        stabilityWindow: TimeSpan.FromSeconds(120), awakeMs: Awake, sessionToken: () => session);
     if (!crashed.StartValidation("perfil-3", "GPU 1", "531.79"))
         throw new InvalidOperationException("Falló: debería registrarse la validación del perfil 3.");
     session = "arranque-2";
@@ -426,9 +427,22 @@ try
     if (crashed.PromoteIfStable() || crashed.HasPending || crashed.IsValidated("perfil-3", "GPU 1", "531.79"))
         throw new InvalidOperationException("Falló: un reinicio dentro de la ventana no valida el perfil.");
 
+    // Solo cuenta el tiempo encendido: ni la suspensión ni un cambio de hora completan la ventana.
+    var awake = 0L;
+    var slept = new GpuProfileValidationStore(Path.Combine(root, "gpu-validation-sleep"), now: () => validationNow,
+        stabilityWindow: TimeSpan.FromSeconds(120), awakeMs: () => awake);
+    slept.StartValidation("perfil-1", "GPU 1", "531.79");
+    validationNow = validationNow.AddHours(8);
+    awake = 119_000;
+    if (slept.PromoteIfStable()) throw new InvalidOperationException("Falló: el tiempo en suspensión no valida el perfil.");
+    validationNow = validationNow.AddHours(-9);
+    awake = 121_000;
+    if (!slept.PromoteIfStable()) throw new InvalidOperationException("Falló: atrasar el reloj no debe impedir la validación.");
+    validationNow = validationNow.AddHours(1);
+
     // Probar otro perfil no invalida el que se aplica al arrancar.
     var several = new GpuProfileValidationStore(validationDir, now: () => validationNow,
-        stabilityWindow: TimeSpan.FromSeconds(120));
+        stabilityWindow: TimeSpan.FromSeconds(120), awakeMs: Awake);
     several.StartValidation("perfil-4", "GPU 1", "531.79", "huella");
     validationNow = validationNow.AddSeconds(121);
     if (!several.PromoteIfStable() || !several.IsValidated("perfil-4", "GPU 1", "531.79", "huella")
@@ -452,7 +466,7 @@ try
     Directory.CreateDirectory(legacyDir);
     File.WriteAllText(Path.Combine(legacyDir, "gpu-profile-validation.json"),
         """{"ProfileId":"antiguo","GpuId":"GPU 1","DriverVersion":"531.79","Fingerprint":"x","TimestampUtc":"2026-01-01T00:00:00+00:00"}""");
-    var legacy = new GpuProfileValidationStore(legacyDir, now: () => validationNow, stabilityWindow: TimeSpan.FromSeconds(120));
+    var legacy = new GpuProfileValidationStore(legacyDir, now: () => validationNow, stabilityWindow: TimeSpan.FromSeconds(120), awakeMs: Awake);
     if (!legacy.IsValidated("antiguo", "GPU 1", "531.79", "x"))
         throw new InvalidOperationException("Falló: debe leerse la validación guardada por la versión anterior.");
     legacy.StartValidation("nuevo", "GPU 1", "531.79", "y");

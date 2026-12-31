@@ -389,7 +389,12 @@ public sealed partial class MainViewModel : INotifyPropertyChanged, IDisposable
             _settingsService.ScheduleSave();
         }
 
-        if (!isUiShot) ForgetCrashedGpuSettings();
+        if (!isUiShot)
+        {
+            // Sin motor, nadie ha vigilado una validación a medias desde que se cerró la ventana.
+            if (!_engineLauncher.IsRunning) _gpuStartupValidation.CancelPending();
+            ForgetCrashedGpuSettings();
+        }
         _ = InitializeGpuAsync();
         if (!isUiShot) SyncResidentServicesLoop();
 
